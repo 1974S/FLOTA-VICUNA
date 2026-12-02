@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v126';
+const APP_VERSION = 'v127';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -5251,23 +5251,41 @@ function fvGaugeTemp(t, id){
   o+=`<line x1="${tl[0].toFixed(2)}" y1="${tl[1].toFixed(2)}" x2="${e[0].toFixed(2)}" y2="${e[1].toFixed(2)}" stroke="#FF1E1E" stroke-width="2.2" stroke-linecap="round"/><circle cx="50" cy="50" r="4.4" fill="#E01010" stroke="#400" stroke-width=".6"/><circle cx="50" cy="50" r="1.3" fill="#222"/>`;
   return `<svg viewBox="0 0 100 100" role="img" aria-label="Temperatura San Juan">${o}</svg>`;
 }
-/* Relojes flotantes (hora · fecha · temperatura de San Juan): se arrastran como los botones y recuerdan su lugar */
+/* Relojes (hora · fecha · temperatura de San Juan): se arrastran como los botones, recuerdan su lugar
+   y quedan "pegados" al contenido: al desplazar la página se mueven con ella. */
 (function(){
   const KEYP='fv_gaugepos', IDS=[['fvgHora','hora'],['fvgFecha','fecha'],['fvgTemp','temp']];
   let temp = null;
   try{ const c=JSON.parse(localStorage.getItem('fv_temp')||'null'); if(c && typeof c.t==='number') temp=c.t; }catch(e){}
+  const cont = () => document.getElementById('content');
+  const ctop = () => { const c=cont(); return c ? c.getBoundingClientRect().top : 0; };
+  const sct  = () => { const c=cont(); return c ? c.scrollTop : 0; };
   function tam(){ return window.innerWidth<=480 ? 62 : 130; }
   function leer(){ try{ return JSON.parse(localStorage.getItem(KEYP)||'{}')||{}; }catch(e){ return {}; } }
-  function limitar(el,x,y){ const w=el.offsetWidth,h=el.offsetHeight; return {x:Math.max(2,Math.min(window.innerWidth-w-2,x)), y:Math.max(2,Math.min(window.innerHeight-h-2,y))}; }
-  function poner(el,x,y){ const p=limitar(el,x,y); el.style.left=p.x+'px'; el.style.top=p.y+'px'; }
+  function limX(el,x){ return Math.max(2, Math.min(window.innerWidth-el.offsetWidth-2, x)); }
+  // posición guardada: x en pantalla, y medida desde el comienzo del contenido (se desplaza con él)
+  function mostrar(el){
+    if(el._yc==null) return;
+    const top = ctop() + el._yc - sct();
+    el.style.left = el._x+'px'; el.style.top = top+'px';
+    const cut = Math.max(0, ctop()-top);
+    el.style.clipPath = cut>0 ? 'inset('+cut+'px 0 0 0)' : '';
+    el.style.pointerEvents = (cut>=el.offsetHeight-8) ? 'none' : '';
+  }
   function colocar(){
     const sz=tam(), g=leer(), gap=sz<100?4:10, total=3*sz+2*gap;
     IDS.forEach(function(d,i){
       const el=document.getElementById(d[0]); if(!el) return;
       el.style.setProperty('--gs', sz+'px');
       const p=g[d[1]];
-      if(p) poner(el, p.x*window.innerWidth, p.y*window.innerHeight);
-      else poner(el, sz<100 ? window.innerWidth-total-4+i*(sz+gap) : (window.innerWidth-total)/2+i*(sz+gap), 8);
+      if(p){
+        el._x = limX(el, p.x*window.innerWidth);
+        el._yc = (p.c ? p.y : p.y*window.innerHeight - ctop());      // formato anterior: pantalla
+      } else {
+        el._x = limX(el, sz<100 ? window.innerWidth-total-4+i*(sz+gap) : (window.innerWidth-total)/2+i*(sz+gap));
+        el._yc = 10;
+      }
+      mostrar(el);
     });
   }
   let drag=null;
@@ -5275,20 +5293,24 @@ function fvGaugeTemp(t, id){
     const el=document.createElement('div'); el.id=d[0]; el.className='fv-gauge'; el.setAttribute('data-notr','');
     document.body.appendChild(el);
     el.addEventListener('pointerdown', ev=>{ if(ev.button!==undefined&&ev.button!==0) return; const r=el.getBoundingClientRect(); drag={el:el,k:d[1],sx:ev.clientX,sy:ev.clientY,ox:r.left,oy:r.top,act:false,pid:ev.pointerId}; try{el.setPointerCapture(ev.pointerId);}catch(e){} });
-    el.addEventListener('pointermove', ev=>{ if(!drag||ev.pointerId!==drag.pid||drag.el!==el) return; const dx=ev.clientX-drag.sx, dy=ev.clientY-drag.sy; if(!drag.act){ if(Math.abs(dx)+Math.abs(dy)<6) return; drag.act=true; el.classList.add('moviendo'); } poner(el,drag.ox+dx,drag.oy+dy); ev.preventDefault(); });
-    const fin=ev=>{ if(!drag||ev.pointerId!==drag.pid||drag.el!==el) return; const dd=drag; drag=null; el.classList.remove('moviendo'); if(dd.act){ const r=el.getBoundingClientRect(), g=leer(); g[dd.k]={x:r.left/window.innerWidth,y:r.top/window.innerHeight}; try{localStorage.setItem(KEYP,JSON.stringify(g));}catch(e){} const t=document.getElementById('btnToast'); if(t){ t.hidden=false; clearTimeout(window._fvGT); window._fvGT=setTimeout(()=>{t.hidden=true;},5000); } } };
+    el.addEventListener('pointermove', ev=>{ if(!drag||ev.pointerId!==drag.pid||drag.el!==el) return; const dx=ev.clientX-drag.sx, dy=ev.clientY-drag.sy; if(!drag.act){ if(Math.abs(dx)+Math.abs(dy)<6) return; drag.act=true; el.classList.add('moviendo'); }
+      el._x = limX(el, drag.ox+dx); el._yc = (drag.oy+dy) - ctop() + sct(); el.style.clipPath=''; el.style.left=el._x+'px'; el.style.top=(drag.oy+dy)+'px'; ev.preventDefault(); });
+    const fin=ev=>{ if(!drag||ev.pointerId!==drag.pid||drag.el!==el) return; const dd=drag; drag=null; el.classList.remove('moviendo');
+      if(dd.act){ const g=leer(); g[dd.k]={x:el._x/window.innerWidth, y:el._yc, c:1}; try{localStorage.setItem(KEYP,JSON.stringify(g));}catch(e){} mostrar(el); const t=document.getElementById('btnToast'); if(t){ t.hidden=false; clearTimeout(window._fvGT); window._fvGT=setTimeout(()=>{t.hidden=true;},5000); } } };
     el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
   });
   const resetPrev = window.fvBotonesReset;
   window.fvBotonesReset = function(){ try{ localStorage.removeItem(KEYP); }catch(e){} colocar(); if(typeof resetPrev==='function') resetPrev(); };
+  function reubicar(){ if(drag) return; IDS.forEach(d=>{ const e=document.getElementById(d[0]); if(e) mostrar(e); }); }
   function pintar(soloTemp){
     const vis=(typeof curTab!=='undefined' && curTab==='turnos') ? '' : 'none';
     IDS.forEach(function(d){ const e=document.getElementById(d[0]); if(e && e.style.display!==vis) e.style.display=vis; });
-    const h=document.getElementById('fvgHora'), f=document.getElementById('fvgFecha'), t=document.getElementById('fvgTemp');
     if(vis==='' && window._fvGaugeHid){ window._fvGaugeHid=false; colocar(); }
     if(vis==='none') window._fvGaugeHid=true;
+    const h=document.getElementById('fvgHora'), f=document.getElementById('fvgFecha'), t=document.getElementById('fvgTemp');
     if(!soloTemp){ if(h){ h.innerHTML=fvGaugeHora(null,'G'); h.title=fvFechaHoraTxt(null,true); } if(f) f.innerHTML=fvGaugeFecha(null,'G'); }
     if(t){ t.innerHTML=fvGaugeTemp(temp,'G'); t.title='Temperatura actual en San Juan'+(temp!=null?': '+Math.round(temp)+' °C':''); }
+    if(!soloTemp) reubicar();
   }
   function bajarTemp(){
     try{
@@ -5297,6 +5319,7 @@ function fvGaugeTemp(t, id){
     }catch(e){}
   }
   colocar(); pintar(false); bajarTemp();
+  const c0=cont(); if(c0) c0.addEventListener('scroll', reubicar, {passive:true});
   setInterval(()=>pintar(false), 1000); setInterval(bajarTemp, 600000);
   window.addEventListener('resize', colocar); window.addEventListener('orientationchange', ()=>setTimeout(colocar,200));
 })();
