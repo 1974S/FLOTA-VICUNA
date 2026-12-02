@@ -3138,6 +3138,47 @@ function otFechaISO(f){ // "07/07/26" o "07/07/2026" -> "2026-07-07"
 const OT_PATENTES_VARIOS = ['AAA001'];
 function otPatenteMostrar(pat){ const p=String(pat||'').toUpperCase(); return OT_PATENTES_VARIOS.indexOf(p)>-1 ? 'VARIOS' : (pat||''); }
 
+
+/* ---------- Listado de internos intervenidos en mina desde el inicio del contrato (Excel) ---------- */
+function exportarInternosMina(){
+  if (typeof XLSX === 'undefined') { alert('No se pudo cargar la librería de Excel. Revisá la conexión y probá de nuevo.'); return; }
+  const desde = (typeof CONTRATO_INICIO!=='undefined' ? CONTRATO_INICIO : '2026-07') + '-01';
+  const norm = x => String(x||'').replace(/[\s.\-]+/g,'').toUpperCase();
+  const unidad = x => { const k = norm(x); return FLOTA_VICUNA.find(u => u.patente===k || u.previa===k || (u.interno && u.interno.toUpperCase()===k)) || null; };
+  const mapa = {}; const detalle = [];
+  const sumar = (ref, fecha, origen, tipo, texto) => {
+    if (!fecha || fecha < desde) return;
+    const u = unidad(ref); const clave = u ? u.patente : norm(ref); if (!clave) return;
+    const m = mapa[clave] = mapa[clave] || { interno: u?u.interno:'', patente: clave, vehiculo: u?u.vehiculo:'(no figura en la flota)', area: u?u.area:'', ot:0, roster:0, primera:fecha, ultima:fecha };
+    if (origen==='OT') m.ot++; else m.roster++;
+    if (fecha < m.primera) m.primera = fecha; if (fecha > m.ultima) m.ultima = fecha;
+    detalle.push([m.interno, clave, fecha, origen, tipo||'', texto||'']);
+  };
+  // OT de mina: asesor Manzini/Quiroga, o sector Mina (misma regla que el Dashboard)
+  Object.values(otData||{}).forEach(arr=>(arr||[]).forEach(o=>{
+    if (o.tipo==='Venta') return;
+    const quien = ((o.asesor||'')+' '+(o.tecnico||'')+' '+(o.supervisor||'')).toLowerCase();
+    const esMina = /manzini|quiroga/.test(quien) || (!/\bares\b/.test(quien) && String(o.sector||'').trim().toLowerCase()==='mina');
+    if (!esMina) return;
+    sumar(o.patente, o.fecha_iso, 'OT', o.tipo, 'OT '+(o.nro||''));
+  }));
+  // Reparaciones y chequeos de los rosters (mina)
+  Object.values(reparacionesReales||{}).forEach(r=> sumar(r.patente, r.fecha, 'Roster', r.tipo, [r.causa, r.reparacionRealizada].filter(Boolean).join(' — ')));
+  const filas = Object.values(mapa).sort((a,b)=> (a.interno||'ZZZ').localeCompare(b.interno||'ZZZ', 'es', {numeric:true}) || a.patente.localeCompare(b.patente));
+  if (!filas.length) { alert('Todavía no hay intervenciones de mina cargadas desde el inicio del contrato.'); return; }
+  const f = d => d.split('-').reverse().join('/');
+  const wb = XLSX.utils.book_new();
+  const h1 = [['Interno','Patente','Vehículo','Área','Cant. OT','Cant. roster','Total intervenciones','Primera intervención','Última intervención']];
+  const ws1 = XLSX.utils.aoa_to_sheet(h1.concat(filas.map(m=>[m.interno||'(sin interno)', m.patente, m.vehiculo, m.area, m.ot, m.roster, m.ot+m.roster, f(m.primera), f(m.ultima)])));
+  ws1['!cols'] = [{wch:12},{wch:11},{wch:40},{wch:20},{wch:9},{wch:12},{wch:20},{wch:20},{wch:20}];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Internos intervenidos');
+  detalle.sort((a,b)=> String(a[0]).localeCompare(String(b[0]),'es',{numeric:true}) || a[2].localeCompare(b[2]));
+  const ws2 = XLSX.utils.aoa_to_sheet([['Interno','Patente','Fecha','Origen','Tipo','Detalle']].concat(detalle.map(d=>[d[0]||'(sin interno)', d[1], f(d[2]), d[3], d[4], d[5]])));
+  ws2['!cols'] = [{wch:12},{wch:11},{wch:12},{wch:9},{wch:22},{wch:60}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Detalle');
+  XLSX.writeFile(wb, 'Internos_intervenidos_mina_desde_' + desde.slice(0,7) + '.xlsx');
+}
+
 /* ---------- Búsqueda de patente de respaldo ---------- */
 const OT_PAT_RE = /^(?:[A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3})$/;   // AB123CD (actual) o ABC123 (anterior)
 function otNormPat(x){ return String(x||'').replace(/[\s.\-_]+/g,'').toUpperCase(); }
@@ -5448,6 +5489,7 @@ function renderDashboard(c) {
       ${lugAnterior.total>0 ? `${barraLugar(pSedeAnt,pMinaAnt)}
       <div style="font-size:11.5px;color:var(--text2);margin-top:6px;">Sede ${fmtPct(pSedeAnt)} <span style="color:var(--text3);">(${lugAnterior.sede})</span> · Mina ${fmtPct(pMinaAnt)} <span style="color:var(--text3);">(${lugAnterior.mina})</span></div>` : `<div style="font-size:12.5px;color:var(--text2);">Sin órdenes cargadas ese mes.</div>`}
     </div>
+    <button onclick="exportarInternosMina()" style="width:100%;margin-top:12px;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-weight:600;font-size:13px;cursor:pointer;">📋 Descargar internos intervenidos en mina (desde inicio del contrato)</button>
     <div style="font-size:10.5px;color:var(--text3);margin-top:8px;">Se clasifica por el nombre: Sede = OT de Diego Ares; Mina = OT de Manzini o Quiroga (se mira el asesor de servicio y, si no figura, el técnico o supervisor; como último recurso, el sector). Entre las dos suman el 100% de las intervenciones.${lugActual.sin>0 ? ` ${lugActual.sin} orden${lugActual.sin!==1?'es':''} de este mes sin poder clasificar (no figura técnico ni sector).` : ''}</div>
   </div>`;
 
