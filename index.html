@@ -3285,7 +3285,11 @@ async function otReadPdf(file){
       if(line) full += line+'\n';
     });
   }
-  return otParseText(full, file.name);
+  // Un mismo PDF puede traer muchas órdenes (una por hoja "HOJA DE EXPLICACIÓN DE TRABAJOS Y COSTOS N° ..."):
+  // se separa cada una y se devuelve una lista. Con una sola orden se comporta igual que antes.
+  const partes = full.split(/(?=HOJA DE EXPLICACI[ÓO]N DE TRABAJOS Y COSTOS)/).filter(t=>/N°\s*\d+/.test(t));
+  if(partes.length > 1) return partes.map(t=>otParseText(t, file.name));
+  return [otParseText(full, file.name)];
 }
 
 /* ---------- Importar turnos mensuales desde el Master de Camionetas (Excel) ---------- */
@@ -4255,7 +4259,7 @@ async function otHandleFiles(files){
   box.innerHTML = `<div style="text-align:center;color:var(--text2);padding:16px;">Leyendo ${files.length} archivo(s)… ⏳</div>`;
   otPreview=[];
   for(const f of files){
-    try { otPreview.push(await otReadPdf(f)); }
+    try { (await otReadPdf(f)).forEach(x=>otPreview.push(x)); }
     catch(e){ otPreview.push({archivo:f.name, ERROR:String(e)}); }
   }
   otRenderPreview();
