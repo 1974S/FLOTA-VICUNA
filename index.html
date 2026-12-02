@@ -296,9 +296,9 @@ body {
   font-size: 18px;
 }
 .brand-text { color: white; }
-.fv-gauges{ flex:1 1 0; min-width:150px; display:flex; gap:14px; align-items:center; justify-content:center; padding:6px 0; }
-.fv-gauges svg{ width:96px; height:96px; filter:drop-shadow(0 3px 6px rgba(0,0,0,.7)); display:block; }
-@media (max-width:480px){ .fv-gauges{ gap:8px; } .fv-gauges svg{ width:72px; height:72px; } }
+.fv-gauge{ position:fixed; z-index:900; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; width:var(--gs,130px); height:var(--gs,130px); }
+.fv-gauge svg{ width:100%; height:100%; display:block; filter:drop-shadow(0 4px 7px rgba(0,0,0,.7)); pointer-events:none; }
+.fv-gauge.moviendo{ cursor:grabbing; z-index:10090; transform:scale(1.06); }
 .brand-title { font-size: 17px; font-weight: 700; line-height: 1.1; }
 .brand-sub   { font-size: 11px; opacity: 0.75; }
 .btn-add-nav {
@@ -1807,7 +1807,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v123';
+const APP_VERSION = 'v124';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -2192,7 +2192,6 @@ function renderTurnos(c) {
       <button onclick="openInformeModal()" class="cmd-btn" title="Informe Excel"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe Excel</span></button>
       <button onclick="openTareasLargas()" class="cmd-btn" title="Unidades con tareas de cadencia mayor a 5.000 km"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Cadencia +5K</span></button>
       <button onclick="openEscaneosQR()" class="cmd-btn" title="Registro de escaneos de QR"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Escaneos QR<span class="qrBadge"></span></span></button>
-      <div id="fvGauges" data-notr class="fv-gauges"></div>
       </div>
       ` : ''}
     </div>
@@ -5205,9 +5204,62 @@ function fvGaugeFecha(ts, id){
   return `<svg viewBox="0 0 100 100" role="img" aria-label="Fecha">${o}</svg>`;
 }
 function fvGaugesHtml(ts, id){ return fvGaugeHora(ts,id)+fvGaugeFecha(ts,id); }
+function fvGaugeTemp(t, id){
+  const ok = (typeof t==='number' && isFinite(t)), MIN=0, MAX=50;
+  const ang = v => -135 + (Math.max(MIN,Math.min(MAX,v))-MIN)/(MAX-MIN)*270;
+  let o = fvGaugeBase('t'+id);
+  for(let v=MIN; v<=MAX; v+=2){ const g=(v%10===0), p1=fvPt(ang(v),g?35.5:38), p2=fvPt(ang(v),40.5), hot=v>=36; o+=`<line x1="${p1[0].toFixed(2)}" y1="${p1[1].toFixed(2)}" x2="${p2[0].toFixed(2)}" y2="${p2[1].toFixed(2)}" stroke="${hot?'#FF3B30':(g?'#fff':'#9a9a9a')}" stroke-width="${g?1.6:.8}"/>`; }
+  for(let v=MIN; v<=MAX; v+=10){ const q=fvPt(ang(v),29.5); o+=`<text x="${q[0].toFixed(2)}" y="${(q[1]+3).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="8.6" fill="#fff">${v}</text>`; }
+  o+=`<text x="50" y="62" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="6.4" fill="#FFD21F">SAN JUAN</text>
+      <text x="50" y="76" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="11" fill="#fff">${ok?Math.round(t)+'°C':'--'}</text>`;
+  const e=fvPt(ang(ok?t:MIN),34), tl=fvPt(ang(ok?t:MIN)+180,7);
+  o+=`<line x1="${tl[0].toFixed(2)}" y1="${tl[1].toFixed(2)}" x2="${e[0].toFixed(2)}" y2="${e[1].toFixed(2)}" stroke="#FF1E1E" stroke-width="2.2" stroke-linecap="round"/><circle cx="50" cy="50" r="4.4" fill="#E01010" stroke="#400" stroke-width=".6"/><circle cx="50" cy="50" r="1.3" fill="#222"/>`;
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="Temperatura San Juan">${o}</svg>`;
+}
+/* Relojes flotantes (hora · fecha · temperatura de San Juan): se arrastran como los botones y recuerdan su lugar */
 (function(){
-  function tick(){ const el=document.getElementById('fvGauges'); if(el){ el.innerHTML=fvGaugesHtml(null,'H'); el.title=fvFechaHoraTxt(null,true); } }
-  tick(); setInterval(tick, 1000);
+  const KEYP='fv_gaugepos', IDS=[['fvgHora','hora'],['fvgFecha','fecha'],['fvgTemp','temp']];
+  let temp = null;
+  try{ const c=JSON.parse(localStorage.getItem('fv_temp')||'null'); if(c && typeof c.t==='number') temp=c.t; }catch(e){}
+  function tam(){ return window.innerWidth<=480 ? 62 : 130; }
+  function leer(){ try{ return JSON.parse(localStorage.getItem(KEYP)||'{}')||{}; }catch(e){ return {}; } }
+  function limitar(el,x,y){ const w=el.offsetWidth,h=el.offsetHeight; return {x:Math.max(2,Math.min(window.innerWidth-w-2,x)), y:Math.max(2,Math.min(window.innerHeight-h-2,y))}; }
+  function poner(el,x,y){ const p=limitar(el,x,y); el.style.left=p.x+'px'; el.style.top=p.y+'px'; }
+  function colocar(){
+    const sz=tam(), g=leer(), gap=sz<100?4:10, total=3*sz+2*gap;
+    IDS.forEach(function(d,i){
+      const el=document.getElementById(d[0]); if(!el) return;
+      el.style.setProperty('--gs', sz+'px');
+      const p=g[d[1]];
+      if(p) poner(el, p.x*window.innerWidth, p.y*window.innerHeight);
+      else poner(el, sz<100 ? window.innerWidth-total-4+i*(sz+gap) : (window.innerWidth-total)/2+i*(sz+gap), 8);
+    });
+  }
+  let drag=null;
+  IDS.forEach(function(d){
+    const el=document.createElement('div'); el.id=d[0]; el.className='fv-gauge'; el.setAttribute('data-notr','');
+    document.body.appendChild(el);
+    el.addEventListener('pointerdown', ev=>{ if(ev.button!==undefined&&ev.button!==0) return; const r=el.getBoundingClientRect(); drag={el:el,k:d[1],sx:ev.clientX,sy:ev.clientY,ox:r.left,oy:r.top,act:false,pid:ev.pointerId}; try{el.setPointerCapture(ev.pointerId);}catch(e){} });
+    el.addEventListener('pointermove', ev=>{ if(!drag||ev.pointerId!==drag.pid||drag.el!==el) return; const dx=ev.clientX-drag.sx, dy=ev.clientY-drag.sy; if(!drag.act){ if(Math.abs(dx)+Math.abs(dy)<6) return; drag.act=true; el.classList.add('moviendo'); } poner(el,drag.ox+dx,drag.oy+dy); ev.preventDefault(); });
+    const fin=ev=>{ if(!drag||ev.pointerId!==drag.pid||drag.el!==el) return; const dd=drag; drag=null; el.classList.remove('moviendo'); if(dd.act){ const r=el.getBoundingClientRect(), g=leer(); g[dd.k]={x:r.left/window.innerWidth,y:r.top/window.innerHeight}; try{localStorage.setItem(KEYP,JSON.stringify(g));}catch(e){} const t=document.getElementById('btnToast'); if(t){ t.hidden=false; clearTimeout(window._fvGT); window._fvGT=setTimeout(()=>{t.hidden=true;},5000); } } };
+    el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
+  });
+  const resetPrev = window.fvBotonesReset;
+  window.fvBotonesReset = function(){ try{ localStorage.removeItem(KEYP); }catch(e){} colocar(); if(typeof resetPrev==='function') resetPrev(); };
+  function pintar(soloTemp){
+    const h=document.getElementById('fvgHora'), f=document.getElementById('fvgFecha'), t=document.getElementById('fvgTemp');
+    if(!soloTemp){ if(h){ h.innerHTML=fvGaugeHora(null,'G'); h.title=fvFechaHoraTxt(null,true); } if(f) f.innerHTML=fvGaugeFecha(null,'G'); }
+    if(t){ t.innerHTML=fvGaugeTemp(temp,'G'); t.title='Temperatura actual en San Juan'+(temp!=null?': '+Math.round(temp)+' °C':''); }
+  }
+  function bajarTemp(){
+    try{
+      fetch('https://api.open-meteo.com/v1/forecast?latitude=-31.5375&longitude=-68.5364&current=temperature_2m&timezone=auto')
+        .then(r=>r.json()).then(j=>{ const v=j&&j.current&&j.current.temperature_2m; if(typeof v==='number'){ temp=v; try{localStorage.setItem('fv_temp',JSON.stringify({t:v,ts:Date.now()}));}catch(e){} pintar(true); } }).catch(()=>{});
+    }catch(e){}
+  }
+  colocar(); pintar(false); bajarTemp();
+  setInterval(()=>pintar(false), 1000); setInterval(bajarTemp, 600000);
+  window.addEventListener('resize', colocar); window.addEventListener('orientationchange', ()=>setTimeout(colocar,200));
 })();
 function fvRegistrarEscaneo(pat){
   try{
