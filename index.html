@@ -4927,111 +4927,391 @@ function fvInformePMDatos(){
     hoy: (()=>{ const d=new Date(); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); })()
   };
 }
-/* ═══════ Ayuda: manual de usuario (índice de temas) ═══════ */
+/* ═══════ Ayuda: manual de usuario con gráficos y pasos ═══════ */
+(function(){
+  if (document.getElementById('fvAyudaCss')) return;
+  const st = document.createElement('style'); st.id = 'fvAyudaCss';
+  st.textContent = `
+  .ay{font-size:13.5px;line-height:1.55;color:var(--text);}
+  .ay p{margin:0 0 10px;}
+  .ay ul{margin:0 0 10px;padding-left:20px;} .ay li{margin-bottom:4px;}
+  .ay h4{margin:16px 0 8px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);}
+  .ay .ay-step{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;}
+  .ay .ay-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;}
+  .ay .ay-tip{border-left:4px solid #34C759;background:rgba(52,199,89,.10);border-radius:8px;padding:8px 10px;margin:10px 0;font-size:12.5px;}
+  .ay .ay-warn{border-left-color:#FF9500;background:rgba(255,149,0,.12);}
+  .ay .ay-mock{background:#0b1a33;border:1px solid #28406b;border-radius:12px;padding:10px;margin:8px 0 12px;color:#e8eefc;font-size:12px;}
+  .ay .ay-cap{font-size:11px;color:#9fb3d9;margin:6px 2px 0;text-align:center;}
+  .ay .ay-c{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#FF3B30;color:#fff;font-weight:800;font-size:11px;vertical-align:middle;}
+  .ay .ay-tabs{display:flex;gap:4px;} .ay .ay-tab{flex:1;text-align:center;padding:7px 2px;border-radius:8px;background:#13294f;color:#9fb3d9;font-weight:700;font-size:11.5px;position:relative;}
+  .ay .ay-tab.on{background:#CC0000;color:#fff;}
+  .ay .ay-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#050a14;border-radius:10px;padding:10px 6px;}
+  .ay .ay-key{display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;text-align:center;font-size:9.5px;font-weight:700;color:#e8eefc;padding-top:4px;}
+  .ay .ay-led{width:6px;height:6px;border-radius:50%;background:#34C759;box-shadow:0 0 6px #34C759;}
+  .ay .ay-cap2{width:24px;height:20px;border-radius:5px;background:linear-gradient(#ff5a4f,#b00000);border:2px solid #1a1a1a;}
+  .ay .ay-key .ay-c{position:absolute;top:-2px;right:6px;}
+  .ay .ay-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+  .ay .ay-fb{background:#13294f;border:1px solid #28406b;border-radius:10px;padding:7px 9px;font-weight:700;font-size:11.5px;text-align:center;}
+  .ay .ay-fb.hi{background:#CC0000;border-color:#CC0000;} .ay .ay-ar{color:#FF6B6B;font-weight:800;}
+  .ay .ay-row{display:flex;align-items:center;gap:8px;background:#13294f;border-radius:8px;padding:7px 9px;margin-bottom:5px;}
+  .ay .ay-row span.l{color:#9fb3d9;min-width:110px;} .ay .ay-row span.v{flex:1;color:#fff;font-weight:700;}
+  .ay .ay-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;}
+  .ay .ay-g2{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .ay .ay-card{background:#13294f;border:1px solid #28406b;border-radius:10px;padding:8px 10px;}
+  .ay .ay-big{font-size:20px;font-weight:800;line-height:1.1;}
+  `;
+  document.head.appendChild(st);
+})();
+const ayC = n => `<span class="ay-c">${n}</span>`;
+const ayPasos = a => a.map((x,i)=>`<div class="ay-step"><div class="ay-n">${i+1}</div><div style="flex:1;min-width:0;">${x}</div></div>`).join('');
+const ayTip  = t => `<div class="ay-tip">💡 <b>Tip:</b> ${t}</div>`;
+const ayWarn = t => `<div class="ay-tip ay-warn">⚠️ <b>Ojo:</b> ${t}</div>`;
+const ayMock = (inner, cap) => `<div class="ay-mock">${inner}${cap?`<div class="ay-cap">${cap}</div>`:''}</div>`;
+const ayTabs = act => `<div class="ay-tabs">${['Inicio','Turnos','Dashboard','Flota','Plan PM'].map(x=>`<div class="ay-tab${x===act?' on':''}">${x}</div>`).join('')}</div>`;
+const ayKeys = (labels, nums) => `<div class="ay-keys">${labels.map(l=>`<div class="ay-key"><div class="ay-led"></div><div class="ay-cap2"></div><div>${l}</div>${nums&&nums[l]?ayC(nums[l]):''}</div>`).join('')}</div>`;
+const ayFlow = (items, hiIdx) => `<div class="ay-flow">${items.map((x,i)=>`<div class="ay-fb${i===hiIdx?' hi':''}">${x}</div>${i<items.length-1?'<div class="ay-ar">➜</div>':''}`).join('')}</div>`;
+const ayRows = rows => rows.map(r=>`<div class="ay-row"><span class="l">${r[0]}</span><span class="v">${r[1]}</span>${r[2]?ayC(r[2]):''}</div>`).join('');
+const ayPMsvg = `<svg viewBox="0 0 320 112" width="100%" style="display:block;">
+  <rect x="20" y="46" width="280" height="12" rx="6" fill="#1d3866"/>
+  <rect x="20" y="46" width="168" height="12" rx="6" fill="#34C759"/>
+  <circle cx="20" cy="52" r="8" fill="#fff"/><circle cx="188" cy="52" r="8" fill="#FF9500"/><circle cx="300" cy="52" r="8" fill="#FF3B30"/>
+  <text x="20" y="30" fill="#e8eefc" font-size="10" font-weight="700" text-anchor="start">Último PM</text>
+  <text x="20" y="22" fill="#9fb3d9" font-size="9" text-anchor="start">145.000 km</text>
+  <text x="188" y="30" fill="#FFB340" font-size="10" font-weight="700" text-anchor="middle">Hoy</text>
+  <text x="188" y="22" fill="#9fb3d9" font-size="9" text-anchor="middle">148.000 km</text>
+  <text x="300" y="30" fill="#e8eefc" font-size="10" font-weight="700" text-anchor="end">Próximo PM</text>
+  <text x="300" y="22" fill="#9fb3d9" font-size="9" text-anchor="end">150.000 km</text>
+  <path d="M188 74 L300 74" stroke="#FF9500" stroke-width="2" marker-end="url(#ah)"/>
+  <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#FF9500"/></marker></defs>
+  <text x="244" y="92" fill="#FFB340" font-size="11" font-weight="800" text-anchor="middle">Faltan 2.000 km</text>
+  <text x="104" y="74" fill="#7be495" font-size="10" text-anchor="middle">3.000 km recorridos</text>
+</svg>`;
+
 const FV_AYUDA = [
- {t:'Primeros pasos y accesos', h:`
-  <p>Al abrir la app se pide un <b>PIN de acceso</b>. Según el PIN se entra con uno de estos roles:</p>
-  <ul><li><b>Administrador:</b> acceso completo (carga, edición, importaciones, informes).</li>
-  <li><b>Supervisor:</b> solo la pestaña Turnos, sin costos.</li>
-  <li><b>Supervisor Vicuña:</b> ve todas las pestañas pero en <b>solo lectura</b>: no carga, no modifica y no descarga.</li></ul>
-  <p>La <b>ficha de una unidad por QR</b> se abre sin PIN y solo permite consultar esa unidad.</p>
-  <p>Los botones redondos flotantes (modo día/noche, comando de voz y nuevo turno) se pueden mover; con el comando de voz «restablecer botones» vuelven a su lugar.</p>
-  <p>Para actualizar la app a una versión nueva: recargá con <b>Ctrl+F5</b> (o cerrá y abrí la app dos veces en el celular).</p>`},
- {t:'Inicio', h:`
-  <p>Es la pantalla de resumen rápido:</p>
-  <ul><li><b>Tarjetas superiores:</b> turnos cargados, unidades de la flota, unidades por vencer (a 200 km o menos del PM) y vencidas. Tocar «Por vencer» abre el Informe PM.</li>
-  <li><b>Calendario:</b> muestra los turnos por día. Tocar un día filtra los turnos de ese día; «Ver todos ✕» vuelve a la lista general.</li>
-  <li><b>Análisis de mantenimiento:</b> repuestos más consumidos, intervenciones por tipo (PM, correctivo, otro) y, si el rol lo permite, costos.</li>
-  <li><b>Próximos turnos:</b> al final de la pantalla, lista de los turnos a partir de hoy.</li></ul>`},
- {t:'Turnos', h:`
-  <p>Lista de todos los turnos (servicios agendados y órdenes de trabajo cargadas).</p>
-  <ul><li><b>Buscador:</b> por patente, interno, área o técnico.</li>
-  <li><b>Tocar un turno</b> abre el detalle: tareas, repuestos, kilometraje y estado. Se pueden tildar las tareas y marcar el turno como <b>cumplido</b>.</li>
-  <li><b>Nuevo turno:</b> botón flotante «NUEVO» (o comando de voz «nuevo turno»). Se elige unidad, fecha, tipo de servicio y km.</li>
-  <li><b>Estados:</b> al día, próximo al límite o vencido, según el km del PM y la fecha.</li></ul>
-  <p>El Administrador además ve el <b>Tablero de cargas</b> (ver tema siguiente).</p>`},
- {t:'Tablero de cargas (botones de Turnos)', h:`
-  <p>Panel de botones del Administrador, en la parte superior de la pestaña Turnos:</p>
-  <ul><li><b>Turnos Excel:</b> importa turnos desde una planilla Excel.</li>
-  <li><b>OT PDF:</b> importa órdenes de trabajo desde los PDF «Hoja de explicación de trabajos y costos» (ver tema «Importar órdenes de trabajo»).</li>
-  <li><b>Predictivo → Inspec.:</b> convierte los turnos «Predictivo» en «Inspección».</li>
-  <li><b>PM 10K → PM 5K:</b> pasa los PM de 10.000 km al plan de PM de 5.000 km.</li>
-  <li><b>Fechas OT 2020:</b> corrige OT que quedaron con fecha del año 2020.</li>
-  <li><b>Quitar duplicadas:</b> elimina órdenes de trabajo repetidas.</li>
-  <li><b>Informe Excel:</b> genera un informe en Excel de los turnos/intervenciones.</li>
-  <li><b>Ayuda:</b> este manual.</li></ul>`},
- {t:'Importar órdenes de trabajo (OT PDF)', h:`
-  <ol><li>Tocar <b>OT PDF</b> y elegir uno o varios PDF (un PDF puede traer varias OT).</li>
-  <li>La app lee número de OT, fecha, patente, trabajos y repuestos y muestra una <b>vista previa</b>. Si no detecta la patente, lo indica en el diagnóstico de cada OT.</li>
-  <li>Confirmar la importación. Las OT ya cargadas no se duplican; si una OT existente no tenía trabajos o repuestos, se completa.</li></ol>
-  <p><b>Sede y Mina</b> tienen numeración de OT independiente. La patente genérica <b>AAA001</b> se muestra como «Varios».</p>
-  <p>Después de importar, se puede usar «Quitar duplicadas» si hiciera falta.</p>`},
- {t:'Dashboard', h:`
-  <p>Tablero de indicadores del contrato:</p>
-  <ul><li><b>Tarjetas superiores:</b> unidades con PM pasado, próximas a PM y turnos cumplidos.</li>
-  <li><b>Disponibilidad de la flota</b> del mes, con comparación contra el mes anterior.</li>
-  <li><b>MKBF y MKBF programado:</b> km medios entre fallas y entre PM realizados.</li>
-  <li><b>Indicadores KPI del contrato:</b> cuadro mensual (verde cumple la meta, rojo no cumple, amarillo mes en curso, gris sin datos). Un mes sin datos, por ejemplo el mes en curso con OT pendientes de procesar, aparece como «sin datos».</li>
-  <li><b>Sede vs Mina:</b> comparación de intervenciones y <b>última OT cargada</b> de cada lugar (las OT «Varios» se muestran aparte).</li>
-  <li><b>Resumen de flota:</b> barra de botones de informes (ver tema siguiente) y gráficos de estado de turnos y tipos de PM.</li></ul>`},
- {t:'Informes y descargas (barra de Resumen de flota)', h:`
-  <ul><li><b>Informe ejecutivo:</b> resumen del período, descargable en PDF y Word.</li>
-  <li><b>Indicadores:</b> informe completo de indicadores, en PDF y Word.</li>
-  <li><b>Planilla KPI:</b> planilla Excel de KPI del contrato.</li>
-  <li><b>Internos Sede / Internos Mina:</b> listado de unidades intervenidas en cada lugar. Se elige el mes o «todo desde el inicio del contrato» y el formato: Excel, Word o PDF.</li>
-  <li><b>Informe KPI (mes):</b> informe mensual de KPI en Word, del mes seleccionado en el cuadro de KPI.</li>
-  <li><b>Roster reparac.:</b> carga el Excel del roster de reparaciones (solo Administrador).</li></ul>
-  <p>En el rol Supervisor Vicuña (solo lectura) estos botones no aparecen.</p>`},
- {t:'Flota', h:`
-  <p>Listado de todas las unidades del contrato.</p>
-  <ul><li><b>Buscador:</b> por patente, interno o modelo.</li>
-  <li><b>Tocar una unidad</b> abre su ficha (ver tema siguiente).</li>
-  <li><b>Informe PM:</b> unidades con el PM pasado y las próximas a vencer (a 200 km o menos), con el turno de PM agendado si lo tienen.</li>
-  <li><b>Hoja de QR:</b> imprime los códigos QR de las unidades.</li>
-  <li><b>＋ Nueva unidad</b> (Administrador): da de alta una unidad que no está en la lista base.</li></ul>`},
- {t:'Ficha de unidad y códigos QR', h:`
-  <p>La ficha muestra los datos de la unidad, el <b>km actual</b>, cuánto falta para el próximo PM y el <b>historial de intervenciones</b>: órdenes de trabajo de la unidad (y de su patente anterior) más los turnos cerrados a mano, del más nuevo al más viejo.</p>
-  <p>Es la misma información en la computadora y al escanear el QR con el celular.</p>
-  <p>Cada unidad tiene un QR que abre su ficha. Se pueden imprimir etiquetas individuales o la hoja completa desde la pestaña Flota.</p>`},
- {t:'Plan PM', h:`
-  <p>Plan oficial de mantenimiento preventivo <b>PM 5.000 km</b> (uso severo: cada 5.000 km; 1 hora de ralentí equivale a 70 km).</p>
-  <ul><li>Lista de tareas con sus repuestos asociados.</li>
-  <li>El Administrador puede <b>editar</b> el plan, agregar tareas (+ Tarea) y tildar tareas hechas.</li>
-  <li>El usuario de solo lectura solo puede consultarlo.</li></ul>`},
- {t:'Comando de voz', h:`
-  <p>Botón del micrófono (centro, abajo). Funciona en Chrome o Edge con el micrófono permitido.</p>
-  <ul><li>«abrir AG287TV» / «ficha VL103» / «buscar VL»: abre la ficha de una unidad.</li>
-  <li>«cuánto le falta a OTV221»: km para el próximo PM.</li>
-  <li>«unidades con PM pasado», «unidades próximas a PM», «informe PM».</li>
-  <li>«turnos cumplidos», «cuántos turnos hay», «cuántas unidades tiene la flota».</li>
-  <li>«ir a dashboard / flota / turnos / inicio / plan PM».</li>
-  <li>«nuevo turno» (con o sin «para» y la patente).</li>
-  <li>«modo noche», «modo día», «restablecer botones», «cerrar».</li>
-  <li>«ayuda» muestra los comandos; «aprender» permite enseñarle frases nuevas.</li></ul>
-  <p>Los comandos solo consultan y navegan; no modifican datos.</p>`},
- {t:'Preguntas frecuentes', h:`
-  <ul><li><b>«Sin patente detectada» al importar:</b> el PDF no tenía la patente en el lugar esperado. Revisar el diagnóstico de la vista previa y corregir la OT.</li>
-  <li><b>Un indicador dice «sin datos»:</b> el mes todavía no tiene intervenciones o OT procesadas; se completa al cargar las OT.</li>
-  <li><b>El número de la última OT no coincide:</b> Sede y Mina tienen numeración separada; la OT «Varios» se muestra aparte.</li>
-  <li><b>Hice un cambio de versión y no se ve:</b> recargar con Ctrl+F5.</li>
-  <li><b>Una OT aparece repetida:</b> usar «Quitar duplicadas» en el Tablero de cargas.</li></ul>`}
+ {ic:'📘', t:'Cómo usar este manual y conceptos básicos', h:`
+  <p>Este manual explica <b>cada función de la app paso a paso</b>. En el <b>índice</b> tocás el tema que necesitás; en cada tema vas a encontrar:</p>
+  <ul><li><b>Dibujos</b> que muestran dónde tocar. Los círculos rojos con número ${ayC(1)} ${ayC(2)} ${ayC(3)} del dibujo corresponden a los números de los pasos.</li>
+  <li><b>Pasos numerados</b> para hacer la tarea en orden.</li>
+  <li><b>Tips</b> 💡 (consejos) y <b>avisos</b> ⚠️ (cosas a cuidar).</li></ul>
+  <h4>Palabras que se usan en la app</h4>
+  <div class="ay-g2" style="margin-bottom:10px;">
+   <div class="ay-card ay-mock" style="margin:0"><b>PM</b><br>Mantenimiento preventivo: el servicio que se hace cada 5.000 km.</div>
+   <div class="ay-card ay-mock" style="margin:0"><b>OT</b><br>Orden de trabajo: el PDF «Hoja de explicación de trabajos y costos» de cada reparación.</div>
+   <div class="ay-card ay-mock" style="margin:0"><b>Patente / Dominio</b><br>Matrícula de la camioneta (ej. AG287TV).</div>
+   <div class="ay-card ay-mock" style="margin:0"><b>Interno</b><br>Número interno de la unidad (ej. VL103).</div>
+   <div class="ay-card ay-mock" style="margin:0"><b>Sede / Mina</b><br>Lugar donde se hace el trabajo: taller San Juan o la mina. Cada uno tiene su propia numeración de OT.</div>
+   <div class="ay-card ay-mock" style="margin:0"><b>KPI</b><br>Indicadores del contrato con meta (disponibilidad, cumplimiento del plan, etc.).</div>
+   <div class="ay-card ay-mock" style="margin:0"><b>MKBF</b><br>Kilómetros medios entre fallas: cuántos km anda la flota, en promedio, antes de una falla.</div>
+   <div class="ay-card ay-mock" style="margin:0"><b>Turno</b><br>Servicio agendado para una unidad (o intervención ya cargada).</div>
+  </div>`},
+
+ {ic:'🔐', t:'Ingreso a la app y roles', h:`
+  <p>Al abrir la app aparece la pantalla de <b>PIN de acceso</b>. Según el PIN se entra con un rol distinto:</p>
+  ${ayMock(ayRows([['Administrador','Acceso completo: carga, edita, importa, descarga',1],['Supervisor','Solo la pestaña Turnos, sin costos',2],['Supervisor Vicuña','Ve todo en solo lectura (no carga, no modifica, no descarga)',3]]),'Los tres roles de la app')}
+  <h4>Cómo ingresar</h4>
+  ${ayPasos(['Abrí la app en el navegador o desde el ícono instalado en el celular.','Escribí tu PIN en el cuadro y tocá <b>Enter</b> (o el botón de ingreso).','Entrás a la pantalla <b>Inicio</b>. Para salir, tocá el botón redondo de cerrar sesión que está junto al botón NUEVO.'])}
+  ${ayTip('La <b>ficha de una unidad por QR</b> no pide PIN: solo permite consultar esa unidad, nada más. Mirá el tema «Códigos QR».')}
+  ${ayWarn('Si tu usuario es de solo lectura, los botones de carga, importación y descarga no aparecen. Es normal: no es un error.')}`},
+
+ {ic:'🧭', t:'Pantalla principal, pestañas y botones flotantes', h:`
+  <p>La app tiene <b>cinco pestañas</b> en la barra de arriba y <b>tres botones redondos flotantes</b> abajo.</p>
+  ${ayMock(ayTabs('Inicio')+`<div style="margin:8px 0;text-align:center;color:#9fb3d9;">… contenido de la pestaña …</div><div style="display:flex;justify-content:space-around;align-items:center;">
+    <div style="text-align:center;">${ayC(1)}<br><span style="font-size:20px;">🌙</span><br>Modo día/noche</div>
+    <div style="text-align:center;">${ayC(2)}<br><span style="font-size:20px;">🎤</span><br>Comando de voz</div>
+    <div style="text-align:center;">${ayC(3)}<br><span style="font-size:20px;">➕</span><br>NUEVO turno</div></div>`,'Pestañas arriba · botones flotantes abajo')}
+  <h4>Las pestañas</h4>
+  <ul><li><b>Inicio:</b> resumen rápido, calendario y análisis.</li><li><b>Turnos:</b> lista de turnos y tablero de cargas.</li><li><b>Dashboard:</b> indicadores e informes.</li><li><b>Flota:</b> todas las unidades y sus fichas.</li><li><b>Plan PM:</b> las tareas del servicio de 5.000 km.</li></ul>
+  <h4>Los botones flotantes</h4>
+  ${ayPasos([ '<b>Modo día / noche:</b> cambia los colores de la app para verla mejor de día o de noche.','<b>Comando de voz:</b> tocalo y hablá (mirá el tema «Comando de voz»).','<b>NUEVO:</b> abre el formulario para cargar un turno.'])}
+  ${ayTip('Los botones flotantes se pueden <b>arrastrar</b> a otro lugar de la pantalla. Para devolverlos a su posición original decí «restablecer botones» con el comando de voz.')}`},
+
+ {ic:'🏠', t:'Inicio', h:`
+  ${ayMock(`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px;">
+     <div class="ay-card" style="text-align:center;">${ayC(1)}<div class="ay-big">315</div>Turnos</div>
+     <div class="ay-card" style="text-align:center;"><div class="ay-big" style="color:#a39bff;">98</div>Unidades</div>
+     <div class="ay-card" style="text-align:center;"><div class="ay-big" style="color:#FFB340;">1</div>Por vencer</div>
+     <div class="ay-card" style="text-align:center;"><div class="ay-big" style="color:#FF6B6B;">7</div>Vencidos</div></div>
+     <div class="ay-card" style="margin-bottom:6px;">${ayC(2)} <b>Calendario del mes</b> — tocá un día</div>
+     <div class="ay-card" style="margin-bottom:6px;">${ayC(3)} <b>Análisis de mantenimiento</b> — repuestos, tipos de intervención</div>
+     <div class="ay-card">${ayC(4)} <b>Próximos turnos</b> — al final</div>`,'Estructura de la pantalla Inicio (los números son de ejemplo)')}
+  ${ayPasos([
+   '<b>Tarjetas de arriba:</b> turnos cargados, unidades de la flota, unidades <b>por vencer</b> (a 200 km o menos del PM) y <b>vencidas</b> (ya pasaron el km del PM). Tocá «Por vencer» para abrir el Informe PM.',
+   '<b>Calendario:</b> tocá un día para ver solo los turnos de ese día. Tocá <b>«Ver todos ✕»</b> para volver a la lista completa. Las flechas cambian de mes.',
+   '<b>Análisis de mantenimiento:</b> repuestos más consumidos, cantidad de intervenciones por tipo (PM, correctivo, otro) y, si tu rol lo permite, costos.',
+   '<b>Próximos turnos:</b> al final de la pantalla, los turnos desde hoy en adelante (hasta 20). Tocá uno para abrirlo.'])}`},
+
+ {ic:'📋', t:'Turnos: ver y buscar', h:`
+  ${ayMock(`<div class="ay-row" style="border:1px solid #28406b;">🔍 <span class="v" style="color:#9fb3d9;font-weight:400;">Buscar patente, interno, área, técnico…</span>${ayC(1)}</div>
+     <div class="ay-card" style="margin-bottom:5px;">${ayC(2)} <b>AG287TV</b> · VL103 · PM 5.000 km · 12/12/2026 <span style="float:right;color:#34C759;">● Al día</span></div>
+     <div class="ay-card"><b>OTV221</b> · VL088 · Correctivo · 03/12/2026 <span style="float:right;color:#FF6B6B;">● Vencido</span></div>`,'Pestaña Turnos')}
+  ${ayPasos([
+   'Entrá a la pestaña <b>Turnos</b>.',
+   'Escribí en el buscador: patente, interno, área o nombre del técnico. La lista se filtra mientras escribís.',
+   'Tocá un turno para abrir su <b>detalle</b> (mirá el tema «Detalle de un turno»).'])}
+  <h4>Colores de estado</h4>
+  ${ayMock(`<div><span class="ay-dot" style="background:#34C759"></span>Verde: al día / pendiente dentro de plazo</div><div><span class="ay-dot" style="background:#FF9500"></span>Naranja: próximo al límite (faltan 200 km o menos)</div><div><span class="ay-dot" style="background:#FF3B30"></span>Rojo: vencido (pasó el km del PM)</div>`)}
+  ${ayTip('Si entrás como Supervisor, en Turnos ves solo los turnos <b>no cumplidos</b> (pendientes, próximos al límite y vencidos).')}`},
+
+ {ic:'➕', t:'Cargar un turno nuevo', h:`
+  <p>Un turno es un servicio agendado para una unidad. Se carga con el botón <b>NUEVO</b> (abajo a la derecha) o diciendo «nuevo turno» por voz.</p>
+  ${ayMock(ayRows([['Patente / Dominio *','AG287TV',1],['Km actuales *','148000',2],['Km último PM *','145000',3],['Tipo de servicio *','PM 5.000 km',4],['Fecha del turno *','12/12/2026',5],['Área asignada *','Mantenimiento',6],['Técnico asignado','(opcional)',7],['Aceite / Observaciones','(opcional)',8]])+`<div style="display:flex;gap:6px;margin-top:6px;"><div class="ay-fb" style="flex:1;">Cancelar</div><div class="ay-fb hi" style="flex:1;">${ayC(9)} Guardar turno</div></div>`,'Formulario «Nuevo turno» (los campos con * son obligatorios)')}
+  ${ayPasos([
+   'Tocá el botón flotante <b>NUEVO</b>. Se abre el formulario.',
+   'Escribí la <b>patente</b> (o elegila de la lista que aparece). Debajo aparecen el interno y el modelo de la unidad.',
+   'Completá <b>Km actuales</b> y <b>Km último PM</b>. La app calcula la diferencia y te avisa con un cartel si ya se pasó o falta poco.',
+   'Elegí el <b>Tipo de servicio</b>: PM 5.000 km, Inspección mensual, Correctivo (reparación imprevista) o Predictivo (análisis de fluidos). Debajo se muestran las tareas de ese servicio.',
+   'Elegí la <b>Fecha del turno</b> y el <b>Área asignada</b>.',
+   'Si querés, anotá el <b>técnico</b>, el <b>aceite utilizado</b> y <b>observaciones</b> (fallas, novedades, síntomas).',
+   'Tocá <b>Guardar turno</b>. Aparece en la lista y en el calendario.'])}
+  ${ayTip('Desde la ficha de una unidad (pestaña Flota) el botón <b>＋ Cargar turno</b> abre este mismo formulario con la patente ya puesta.')}`},
+
+ {ic:'🔎', t:'Detalle de un turno', h:`
+  <p>Tocá cualquier turno en la lista o en el calendario para abrir su detalle.</p>
+  ${ayMock(ayRows([['Dominio / Interno','AG287TV · VL103'],['Vehículo','Toyota Hilux 2.8 DC 4x4'],['Fecha','12/12/2026'],['Km actuales / último PM','148.000 / 145.000'],['Diferencia','3.000 km'],['Técnico','Nombre del técnico']])+`<div class="ay-card" style="margin:6px 0;">${ayC(1)} <b>Tareas incluidas</b><br>☑ Cambio de aceite y filtro<br>☑ Filtro de aire<br>☐ Revisión de frenos</div><div style="display:flex;gap:6px;"><div class="ay-fb hi" style="flex:2;">${ayC(2)} Marcar como realizado</div><div class="ay-fb" style="flex:1;border-color:#FF453A;">${ayC(3)} Eliminar</div></div>`,'Ventana de detalle')}
+  ${ayPasos([
+   '<b>Tildá las tareas</b> a medida que se hacen (tocá el círculo/casillero de cada tarea).',
+   'Cuando el servicio terminó, tocá <b>Marcar como realizado</b>. El turno pasa a «cumplido» y suma en «Turnos cumplidos». Si te equivocaste, el mismo botón aparece como <b>Reabrir turno</b>.',
+   '<b>Eliminar</b> borra el turno (la app pide confirmación). Usalo solo si el turno se cargó por error.'])}
+  ${ayWarn('Eliminar no se puede deshacer. Si solo querés cerrarlo, usá «Marcar como realizado».')}`},
+
+ {ic:'🎛️', t:'Tablero de cargas (botones de Turnos)', h:`
+  <p>Es el panel de botones rojos que ve el <b>Administrador</b> arriba de la pestaña Turnos. Cada botón hace una tarea de carga o corrección:</p>
+  ${ayMock(ayKeys(['TURNOS EXCEL','OT PDF','PREDICTIVO → INSPEC.','PM 10K → PM 5K','FECHAS OT 2020','QUITAR DUPLICADAS','INFORME EXCEL','AYUDA'],{'TURNOS EXCEL':1,'OT PDF':2,'PREDICTIVO → INSPEC.':3,'PM 10K → PM 5K':4,'FECHAS OT 2020':5,'QUITAR DUPLICADAS':6,'INFORME EXCEL':7,'AYUDA':8}),'Tablero de cargas')}
+  ${ayPasos([
+   '<b>Turnos Excel:</b> carga muchos turnos de una vez desde el Excel del Master de Camionetas.',
+   '<b>OT PDF:</b> carga órdenes de trabajo desde PDF.',
+   '<b>Predictivo → Inspec.:</b> cambia los turnos «Predictivo» a «Inspección».',
+   '<b>PM 10K → PM 5K:</b> pasa los turnos de PM 10.000 km al plan de PM 5.000 km.',
+   '<b>Fechas OT 2020:</b> corrige OT/turnos que quedaron con fecha del año 2020.',
+   '<b>Quitar duplicadas:</b> elimina órdenes de trabajo repetidas.',
+   '<b>Informe Excel:</b> genera un Excel de intervenciones filtrado por fechas, patente o área.',
+   '<b>Ayuda:</b> abre este manual.'])}
+  ${ayTip('Cada botón de corrección (4, 5 y 6) <b>avisa primero</b> cuántos registros va a tocar y pide confirmación antes de cambiar nada.')}`},
+
+ {ic:'📊', t:'Importar turnos desde Excel', h:`
+  <p>Sirve para cargar de una vez los turnos del <b>Excel del Master de Camionetas</b>.</p>
+  ${ayMock(ayFlow(['Tocar TURNOS EXCEL','Elegir el .xlsx','La app lee las filas','Mensaje con el resultado'],0),'Flujo de la importación')}
+  ${ayPasos([
+   'Tocá <b>TURNOS EXCEL</b> en el tablero de cargas.',
+   'Elegí el archivo <b>.xlsx</b> en tu computadora o celular.',
+   'La app busca la columna de la fecha del turno (se llama <b>«Turno PM/revisión»</b> o parecida, por ejemplo «Prox. Turno PM/revisión OCTUBRE») y carga cada fila.',
+   'Al terminar muestra un mensaje con cuántos turnos cargó y cuáles omitió (por ejemplo, filas sin fecha válida o con patente desconocida).'])}
+  ${ayWarn('No cambies los <b>encabezados de las columnas</b> del Excel. Si la app no encuentra la columna de la fecha, te lo dice y te muestra las columnas que leyó.')}`},
+
+ {ic:'📄', t:'Importar órdenes de trabajo (OT PDF)', h:`
+  <p>Carga las órdenes de trabajo desde los PDF <b>«Hoja de explicación de trabajos y costos»</b>. Un mismo PDF puede traer <b>varias OT</b>: la app las separa sola.</p>
+  ${ayMock(ayFlow(['OT PDF','Elegir PDF (uno o varios)','Vista previa','Confirmar importación','OT en historial y Dashboard'],3),'Flujo de importación de OT')}
+  ${ayPasos([
+   'Tocá <b>OT PDF</b> en el tablero de cargas.',
+   'Tocá el recuadro <b>«Elegí los PDF de las OT»</b> y seleccioná uno o <b>varios archivos a la vez</b>.',
+   'La app muestra una <b>vista previa</b> con cada OT: número, fecha, patente, trabajos y repuestos. Si no pudo detectar la patente, lo indica y te muestra un diagnóstico de lo que leyó en la cabecera.',
+   'Revisá la vista previa. Si algo no coincide, corregilo o no lo importes.',
+   'Tocá <b>Confirmar</b>. La app informa cuántas OT cargó, cuántas completó y cuántas omitió por ya existir.'])}
+  <h4>Cosas que hace sola</h4>
+  <ul><li>Detecta si la OT es de <b>Sede</b> o de <b>Mina</b> (según el asesor/técnico y el sector).</li>
+  <li>Muestra la patente genérica <b>AAA001</b> como <b>«Varios»</b>.</li>
+  <li>Si una OT ya estaba cargada pero sin trabajos o repuestos, la <b>completa</b> en vez de duplicarla.</li>
+  <li>Clasifica cada intervención por sistema (motor, frenos, lavado completo, etc.).</li></ul>
+  ${ayTip('Podés importar de nuevo el mismo PDF sin miedo: lo ya cargado no se duplica.')}
+  ${ayWarn('Si una OT aparece con «sin patente detectada», revisá en la vista previa qué leyó la app; muchas veces el PDF trae la patente en otro lugar del encabezado.')}`},
+
+ {ic:'🛠️', t:'Herramientas de corrección', h:`
+  <p>Cuatro botones del tablero de cargas arreglan datos en bloque. Todos <b>preguntan antes</b> de aplicar los cambios.</p>
+  ${ayMock(ayFlow(['Tocar el botón','La app cuenta los registros afectados','Mensaje de confirmación','Aceptar → se corrige'],2),'Así funcionan las cuatro herramientas')}
+  <h4>Predictivo → Inspec.</h4>
+  ${ayPasos(['Tocá el botón.','La app avisa cuántos turnos «Predictivo» va a pasar a «Inspección mensual».','Aceptá para confirmar.'])}
+  <h4>PM 10K → PM 5K</h4>
+  ${ayPasos(['Tocá el botón.','Aparece «Se van a convertir N turno(s) de PM 10.000 km a PM 5.000 km».','Aceptá. Si no hay turnos de PM 10.000 km, la app lo informa y no cambia nada.'])}
+  <h4>Fechas OT 2020</h4>
+  ${ayPasos(['Tocá el botón.','La app lista los registros cuya fecha quedó mal calculada en el año 2020.','Aceptá para pasarlos al año 2026 (mismo día y mes).'])}
+  <h4>Quitar duplicadas</h4>
+  ${ayPasos(['Tocá el botón.','La app busca OT repetidas y se queda con la más completa.','Revisá el resultado en el mensaje final.'])}`},
+
+ {ic:'📑', t:'Informe Excel de intervenciones', h:`
+  ${ayMock(ayRows([['Fecha desde','01/11/2026',1],['Fecha hasta','30/11/2026',2],['Patente (opcional)','vacío = todas',3],['Área (opcional)','Todas las áreas',4]])+`<div class="ay-fb hi" style="margin-top:6px;">${ayC(5)} Generar informe</div>`,'Ventana «Informe Excel»')}
+  ${ayPasos([
+   'En el tablero de cargas tocá <b>INFORME EXCEL</b>.',
+   'Elegí <b>Fecha desde</b> y <b>Fecha hasta</b>.',
+   'Si querés un solo vehículo, escribí su <b>patente</b>; si no, dejalo vacío para incluir todas.',
+   'Si querés una sola área (Mantenimiento, Logística, etc.), elegila; «Todas las áreas» no filtra.',
+   'Tocá el botón de generar. Se descarga un archivo Excel con el resultado.'])}`},
+
+ {ic:'📈', t:'Dashboard: qué muestra cada bloque', h:`
+  <p>El Dashboard junta los indicadores del contrato. De arriba hacia abajo:</p>
+  ${ayMock(`<div class="ay-g2" style="margin-bottom:6px;"><div class="ay-card">${ayC(1)} <b>Tarjetas</b><br>PM pasado · próximas a PM · turnos cumplidos</div><div class="ay-card">${ayC(2)} <b>Disponibilidad</b><br><span class="ay-big" style="color:#34C759;">99,95 %</span></div><div class="ay-card">${ayC(3)} <b>MKBF</b><br>km medios entre fallas</div><div class="ay-card">${ayC(4)} <b>MKBF programado</b><br>km entre PM</div></div>
+   <div class="ay-card" style="margin-bottom:6px;">${ayC(5)} <b>Indicadores KPI del contrato</b> (cuadro por mes)</div>
+   <div class="ay-card" style="margin-bottom:6px;">${ayC(6)} <b>Resumen de flota</b> — botones de informes + gráficos</div>
+   <div class="ay-card">${ayC(7)} <b>Intervenciones: Sede vs Mina</b> y última OT</div>`,'Orden de los bloques del Dashboard')}
+  ${ayPasos([
+   '<b>Tarjetas:</b> tocá «Unidades con PM pasado» o «próximas a PM» para ver el Informe PM.',
+   '<b>Disponibilidad de la flota:</b> porcentaje del mes. Muestra las horas de detención sobre las disponibles, cuántas fueron programadas e imprevistas, y la comparación con el mes anterior.',
+   '<b>MKBF:</b> km medios entre fallas del mes (según los correctivos) y comparación con el mes anterior.',
+   '<b>MKBF programado:</b> km medios entre PM realizados. Si en el mes no hubo PM con lectura de km, muestra «—».',
+   '<b>Indicadores KPI:</b> mirá el tema siguiente.',
+   '<b>Resumen de flota:</b> botones de informes (tema «Informes y descargas») y gráficos de estado de turnos y tipos de PM.',
+   '<b>Sede vs Mina:</b> mirá el tema «Sede vs Mina y última OT».'])}
+  ${ayTip('Un indicador que dice <b>«sin datos»</b> en el mes en curso es normal si todavía hay órdenes pendientes de procesar. Se completa al cargar las OT.')}`},
+
+ {ic:'🎯', t:'Cuadro de KPI del contrato e informe mensual', h:`
+  ${ayMock(`<div class="ay-row" style="border:1px solid #28406b;">${ayC(1)} <span class="v">Diciembre de 2026 ▾</span></div>
+   <table style="width:100%;border-collapse:collapse;font-size:11px;"><tr style="color:#9fb3d9;"><td></td><td>Disponib.</td><td>Plan PM</td><td>MTTR</td></tr>
+   <tr><td>Octubre</td><td style="color:#34C759;">99,9 %</td><td style="color:#34C759;">100 %</td><td style="color:#FF6B6B;">9 h</td></tr>
+   <tr><td>Noviembre</td><td style="color:#34C759;">99,9 %</td><td style="color:#FF6B6B;">80 %</td><td style="color:#34C759;">3 h</td></tr>
+   <tr><td>Diciembre *</td><td style="color:#FFB340;">99,95 %</td><td style="color:#8E8E93;">sin datos</td><td style="color:#8E8E93;">—</td></tr></table>
+   <div class="ay-fb hi" style="margin-top:8px;">${ayC(2)} Informe KPI Diciembre (Word)</div>`,'Ejemplo ilustrativo del cuadro (los valores no son reales)')}
+  <h4>Cómo leer el cuadro</h4>
+  ${ayMock(`<div><span class="ay-dot" style="background:#34C759"></span>Verde: cumple la meta</div><div><span class="ay-dot" style="background:#FF3B30"></span>Rojo: no cumple</div><div><span class="ay-dot" style="background:#FFB340"></span>Amarillo: mes en curso (hasta hoy)</div><div><span class="ay-dot" style="background:#8E8E93"></span>Gris: sin datos</div>`)}
+  ${ayPasos([
+   'En el selector de mes elegí el mes que querés mirar.',
+   'Para bajar el informe de ese mes, tocá <b>Informe KPI (mes)</b> en la barra de Resumen de flota: se descarga un Word.',
+   'Los casilleros de seguimiento (los puede tildar el Administrador) registran qué ítems del contrato se cumplieron en el mes.'])}
+  ${ayTip('Un asterisco <b>*</b> junto al mes significa «mes en curso»: los valores son parciales (hasta hoy) o estimados.')}`},
+
+ {ic:'⚖️', t:'Sede vs Mina y última OT cargada', h:`
+  <p>Compara cuántas intervenciones se hicieron en la <b>Sede</b> (taller San Juan) y en la <b>Mina</b>, según las OT importadas.</p>
+  ${ayMock(`<div class="ay-g2"><div class="ay-card"><b>SEDE</b><br><span class="ay-big" style="color:#4aa3ff;">N.º 164</span><br>última OT cargada</div><div class="ay-card"><b>MINA</b><br><span class="ay-big" style="color:#FFB340;">N.º 184</span><br>última OT cargada</div></div>
+   <div class="ay-card" style="margin-top:6px;">${ayC(1)} <b>VARIOS (Sede)</b> — OT de patente genérica, aparte</div>`,'Los números son de ejemplo')}
+  ${ayPasos([
+   'Cada lugar tiene su <b>propia numeración</b> de OT: la OT 164 de Sede y la 164 de Mina son distintas.',
+   '«Última OT cargada» es la de <b>fecha más reciente</b> de ese lugar (si empatan, la de número más alto).',
+   'Las OT con la patente genérica (AAA001) se muestran aparte, como <b>«Varios»</b>, y no cambian el número de Sede.'])}
+  ${ayTip('Si «OT cargadas» no coincide con el número de la última OT es normal: hay números salteados en la numeración original y OT que no se cargaron.')}`},
+
+ {ic:'🗂️', t:'Informes y descargas (barra de Resumen de flota)', h:`
+  <p>En el Dashboard, debajo del título <b>Resumen de flota</b>, hay una barra de botones para generar informes.</p>
+  ${ayMock(ayKeys(['INFORME EJECUTIVO','INDICADORES','PLANILLA KPI','INTERNOS SEDE','INTERNOS MINA','INFORME KPI DICIEMBRE','ROSTER REPARAC.'],{'INFORME EJECUTIVO':1,'INDICADORES':2,'PLANILLA KPI':3,'INTERNOS SEDE':4,'INTERNOS MINA':4,'INFORME KPI DICIEMBRE':5,'ROSTER REPARAC.':6}),'Barra de Resumen de flota')}
+  ${ayPasos([
+   '<b>Informe ejecutivo:</b> resumen del período. Se puede bajar en PDF y en Word.',
+   '<b>Indicadores:</b> informe completo de indicadores, en PDF y Word.',
+   '<b>Planilla KPI:</b> baja la planilla Excel de KPI del contrato.',
+   '<b>Internos Sede / Internos Mina:</b> lista de unidades intervenidas en cada lugar (mirá abajo).',
+   '<b>Informe KPI (mes):</b> informe mensual de KPI en Word.',
+   '<b>Roster reparac.:</b> carga el roster de reparaciones (solo Administrador; tema siguiente).'])}
+  <h4>Internos intervenidos: paso a paso</h4>
+  ${ayMock(ayFlow(['Internos Sede / Mina','Elegir mes o «Todos»','Elegir formato','Se descarga el archivo'],1),'')}
+  ${ayPasos([
+   'Tocá <b>Internos Sede</b> o <b>Internos Mina</b>.',
+   'En el selector elegí un <b>mes</b> o <b>«Todos — desde el inicio del contrato»</b>.',
+   'En <b>«Descargar como:»</b> tocá <b>Excel</b>, <b>Word</b> o <b>PDF</b>.',
+   'Se descarga el informe con el rótulo de Freddy: unidades intervenidas, interno, patente, cantidad de intervenciones y números de OT.'])}
+  ${ayWarn('Estas descargas usan las OT cargadas en la app. Si faltan meses, primero importá las OT de esos meses.')}`},
+
+ {ic:'🧑‍🔧', t:'Roster de reparaciones', h:`
+  <p>Carga las reparaciones del <b>Excel «Cambio de Turno / Fin de Roster»</b> para que cuenten en el historial y en los indicadores.</p>
+  ${ayMock(ayFlow(['ROSTER REPARAC.','Elegir el .xlsx','La app busca la tabla y la fecha','Mensaje: reparaciones cargadas'],0))}
+  ${ayPasos([
+   'En la barra de Resumen de flota (Dashboard) tocá <b>Roster reparac.</b>.',
+   'Elegí el Excel del roster.',
+   'La app busca la tabla de tareas (encabezado <b>«N° OT FREDDY»</b>), con las columnas <b>N° DE INTERNO</b> y <b>TIEMPO DE REPARACION</b>, y la <b>fecha</b> del roster (en una fila «Fecha» o en la columna DIA).',
+   'Al terminar muestra «Roster del dd/mm/aaaa cargado: N reparaciones».'])}
+  ${ayWarn('Si falta el encabezado «N° OT FREDDY» o las columnas esperadas, la app te lo indica y no carga nada. No modifiques los encabezados del Excel.')}`},
+
+ {ic:'🚙', t:'Flota y ficha de unidad', h:`
+  ${ayMock(`<div class="ay-row" style="border:1px solid #28406b;">${ayC(1)} <span class="v" style="color:#9fb3d9;font-weight:400;">Buscar patente, interno, modelo…</span></div>
+   <div style="display:flex;gap:5px;margin-bottom:6px;"><div class="ay-fb" style="flex:1;">${ayC(2)} Informe PM</div><div class="ay-fb" style="flex:1;">${ayC(3)} ▦ Hoja de QR</div><div class="ay-fb hi" style="flex:1;">＋ Nueva unidad</div></div>
+   <div class="ay-card">${ayC(4)} <b>AG287TV</b> · VL103 · Toyota Hilux</div>`,'Pestaña Flota')}
+  ${ayPasos([
+   'En <b>Flota</b> escribí en el buscador la patente, el interno o el modelo.',
+   '<b>Informe PM:</b> lista de unidades con el PM pasado y las próximas a vencer, con el turno de PM agendado (o «Sin turno de PM agendado»).',
+   '<b>Hoja de QR:</b> arma una hoja con los códigos QR de la flota para imprimir.',
+   'Tocá una unidad para abrir su <b>ficha</b>.'])}
+  <h4>La ficha de la unidad</h4>
+  ${ayMock(`<div class="ay-row"><span class="l">Km actual</span><span class="v">148.000 km</span></div><div class="ay-row"><span class="l">Próximo PM</span><span class="v">faltan 2.000 km</span></div><div style="display:flex;gap:5px;margin:6px 0;"><div class="ay-fb hi" style="flex:1;">${ayC(1)} Intervenciones</div><div class="ay-fb" style="flex:1;">${ayC(2)} Repuestos</div></div><div style="display:flex;gap:5px;"><div class="ay-fb" style="flex:1;">${ayC(3)} ▦ Código QR</div><div class="ay-fb" style="flex:1;">${ayC(4)} ＋ Cargar turno</div></div>`,'Ficha de unidad')}
+  ${ayPasos([
+   '<b>Intervenciones:</b> historial de la unidad, de la más nueva a la más vieja: OT de la unidad y de su patente anterior, más los turnos cerrados a mano.',
+   '<b>Repuestos:</b> repuestos usados en esas intervenciones.',
+   '<b>▦ Código QR:</b> muestra el QR de la unidad para imprimir o bajar.',
+   '<b>＋ Cargar turno:</b> abre el formulario de turno con la patente ya puesta.'])}
+  ${ayTip('La ficha es <b>la misma</b> en la computadora y al escanear el QR con el celular: el historial se arma igual en los dos.')}`},
+
+ {ic:'📏', t:'Cómo se calcula el próximo PM', h:`
+  <p>La app avisa cuándo toca el servicio comparando los <b>kilómetros</b> de la unidad con su próximo PM (cada <b>5.000 km</b>).</p>
+  ${ayMock(ayPMsvg,'Ejemplo: último PM a 145.000 km, hoy 148.000 km, próximo PM a 150.000 km')}
+  ${ayPasos([
+   '<b>Verde:</b> todavía falta bastante para el PM.',
+   '<b>Naranja («por vencer»):</b> faltan <b>200 km o menos</b>. Aparece en Inicio y en el Informe PM.',
+   '<b>Rojo («vencido»):</b> ya se pasó el kilometraje del PM; el Informe PM indica por cuántos km.'])}
+  ${ayTip('Uso severo en alta montaña: <b>1 hora de ralentí equivale a 70 km</b> recorridos, y eso se tiene en cuenta en el plan.')}
+  ${ayWarn('Si una unidad no tiene lectura de kilómetros, la app dice «todavía no tiene lectura de kilómetros» y no puede calcular su PM.')}`},
+
+ {ic:'🆕', t:'Agregar, editar y quitar unidades', h:`
+  <p>Solo el <b>Administrador</b> puede dar de alta unidades que no están en la lista base de la flota.</p>
+  ${ayMock(ayRows([['Patente *','AB123CD',1],['Interno','VL150',2],['Vehículo / modelo *','TOYOTA HILUX …',3],['Año *','2026',4],['Área','Mantenimiento',5]])+`<div class="ay-fb hi" style="margin-top:6px;">${ayC(6)} Guardar y ver QR</div>`,'Formulario «Nueva unidad»')}
+  ${ayPasos([
+   'En <b>Flota</b> tocá <b>＋ Nueva unidad</b>.',
+   'Completá patente, interno (opcional), modelo, año y área.',
+   'Tocá <b>Guardar y ver QR</b>: la unidad queda en la flota y se muestra su QR para imprimir.',
+   '<b>Editar:</b> las unidades agregadas a mano tienen un lápiz en la lista; tocalo, cambiá los datos y <b>Guardar cambios</b>.',
+   '<b>Quitar:</b> dentro de la edición, el botón <b>«Quitar unidad de la flota»</b> la elimina.'])}
+  ${ayWarn('Las unidades de la lista base del contrato no se editan ni se quitan desde acá; solo las agregadas manualmente.')}`},
+
+ {ic:'▦', t:'Códigos QR', h:`
+  <p>Cada unidad tiene un <b>código QR</b> que, al escanearlo con el celular, abre la <b>ficha de esa unidad</b> sin pedir PIN. Sirve para consultar el historial en el taller o en la mina.</p>
+  ${ayMock(ayFlow(['Imprimir QR y pegarlo en la unidad','Escanear con la cámara','Se abre la ficha','Ver historial y PM'],2),'Cómo se usa el QR')}
+  <h4>Imprimir o bajar un QR</h4>
+  ${ayPasos([
+   'En <b>Flota</b> abrí la ficha de la unidad.',
+   'Tocá <b>▦ Código QR</b>.',
+   'Elegí <b>🖨 Imprimir</b> (etiqueta) o <b>⬇ PNG</b> (imagen).'])}
+  <h4>Hoja con todos los QR</h4>
+  ${ayPasos(['En <b>Flota</b> tocá <b>▦ Hoja de QR</b>.','Se arma la hoja con los QR de todas las unidades.','Imprimila y recortá cada etiqueta.'])}
+  ${ayTip('Desde la ficha por QR se puede consultar. Para cargar un turno o usar el resto de la app se pide el PIN.')}`},
+
+ {ic:'🧰', t:'Plan PM', h:`
+  <p>Es el plan oficial de mantenimiento <b>PM 5.000 km</b> (Freddy El Taller · Proyecto Vicuña). Lista cada tarea con los repuestos asociados.</p>
+  ${ayMock(`<div class="ay-row">${ayC(1)} <span class="v">☑ Cambio de aceite de motor</span></div><div class="ay-row"><span class="v">☐ Filtro de aire</span></div><div class="ay-row"><span class="v">☐ Revisión de frenos</span></div><div style="display:flex;gap:5px;margin-top:6px;"><div class="ay-fb" style="flex:1;">${ayC(2)} ✏️ Editar plan</div><div class="ay-fb" style="width:90px;">${ayC(3)} + Tarea</div></div>`,'Pestaña Plan PM')}
+  ${ayPasos([
+   'Entrá a <b>Plan PM</b>. Arriba se explica la regla de uso severo (cada 5.000 km; 1 h de ralentí = 70 km).',
+   'Tocá el círculo de una tarea para <b>marcarla como hecha</b>.',
+   '<b>Editar plan</b> activa la edición: podés cambiar o borrar tareas y sus repuestos.',
+   '<b>+ Tarea</b> agrega una tarea nueva.'])}
+  ${ayWarn('Los usuarios de solo lectura ven el plan pero no lo pueden modificar.')}`},
+
+ {ic:'🎤', t:'Comando de voz', h:`
+  <p>Con el botón del micrófono podés manejar la app hablando. Funciona en <b>Chrome o Edge</b> con el micrófono permitido.</p>
+  ${ayMock(ayFlow(['Tocar 🎤','Decir la frase','La app responde y ejecuta'],0),'Cómo se usa')}
+  ${ayPasos([
+   'Tocá el botón del <b>micrófono</b>. Se pone rojo y dice «Escuchando…».',
+   'Decí una frase, por ejemplo «abrir AG287TV».',
+   'La app muestra lo que entendió, ejecuta la acción y te responde (también en voz alta).'])}
+  <h4>Frases que entiende</h4>
+  <ul><li>«abrir AG287TV» / «ficha VL103» / «buscar VL»</li>
+  <li>«cuánto le falta a OTV221» · «cuándo toca el PM de …»</li>
+  <li>«unidades con PM pasado» · «unidades próximas a PM» · «informe PM»</li>
+  <li>«turnos cumplidos» · «cuántos turnos hay» · «cuántas unidades tiene la flota»</li>
+  <li>«ir a dashboard / flota / turnos / inicio / plan PM»</li>
+  <li>«nuevo turno» (opcional: «para AG287TV»)</li>
+  <li>«modo noche» · «modo día» · «restablecer botones» · «cerrar»</li>
+  <li>«ayuda» muestra la lista · «aprender» te deja <b>enseñarle frases nuevas</b></li></ul>
+  ${ayTip('Si no te entiende, tocá <b>🎓 Enseñarle</b>: decís la frase nueva y después el comando que debe ejecutar. Lo aprendido queda guardado en ese navegador.')}
+  ${ayWarn('Los comandos solo consultan y navegan; no modifican datos. Lo único que «carga» es abrir el formulario de nuevo turno.')}`},
+
+ {ic:'🆘', t:'Problemas frecuentes y soluciones', h:`
+  ${ayMock(ayRows([['«Sin patente detectada»','Revisar la vista previa del OT PDF'],['«Sin datos» en un KPI','Mes con OT pendientes: normal'],['No veo los botones','Rol de solo lectura o supervisor'],['No veo los cambios','Recargar con Ctrl+F5'],['OT repetida','Usar Quitar duplicadas']]))}
+  <h4>Detalle</h4>
+  <ul><li><b>«Sin patente detectada» al importar OT:</b> el PDF no tiene la patente donde la app la espera. En la vista previa se muestra qué leyó de la cabecera; corregí esa OT o cargala a mano.</li>
+  <li><b>Un indicador dice «sin datos»:</b> el mes todavía no tiene intervenciones procesadas. Se completa al importar las OT.</li>
+  <li><b>El número de la última OT no coincide:</b> Sede y Mina tienen numeración separada, y las OT «Varios» se muestran aparte.</li>
+  <li><b>Subí una versión nueva y no cambia nada:</b> el navegador guarda una copia. Recargá con <b>Ctrl+F5</b>, o cerrá y abrí la app dos veces en el celular.</li>
+  <li><b>El comando de voz no responde:</b> usá Chrome o Edge y permití el micrófono para la página.</li>
+  <li><b>Una OT aparece dos veces:</b> tocá <b>Quitar duplicadas</b> en el tablero de cargas.</li>
+  <li><b>En el celular veo distinto que en la compu:</b> la ficha por QR muestra lo mismo que la de la PC; si hay diferencias, recargá la página para sincronizar con los datos en línea.</li></ul>`}
 ];
 function fvAyudaVer(i){
   const body = document.getElementById('fvAyudaBody'), tit = document.getElementById('fvAyudaTit'); if(!body) return;
-  const css = 'font-size:13.5px;line-height:1.55;color:var(--text);';
   if(i==null){
     tit.textContent = 'Ayuda · Manual de usuario';
-    body.innerHTML = `<div style="font-size:12px;color:var(--text3);margin-bottom:10px;">Índice de temas. Tocá uno para leerlo.</div>` +
-      FV_AYUDA.map((x,k)=>`<div onclick="fvAyudaVer(${k})" style="display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:11px 12px;margin-bottom:7px;cursor:pointer;"><span style="font-weight:800;color:var(--red);min-width:22px;">${k+1}.</span><span style="font-size:14px;font-weight:600;flex:1;">${x.t}</span><span style="color:var(--text3);">›</span></div>`).join('');
+    body.innerHTML = `<div style="font-size:12px;color:var(--text3);margin-bottom:10px;">Índice de temas · tocá uno para leerlo paso a paso.</div>` +
+      FV_AYUDA.map((x,k)=>`<div onclick="fvAyudaVer(${k})" style="display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:11px 12px;margin-bottom:7px;cursor:pointer;"><span style="font-size:18px;width:24px;text-align:center;">${x.ic}</span><span style="font-weight:800;color:var(--red);min-width:22px;">${k+1}.</span><span style="font-size:14px;font-weight:600;flex:1;">${x.t}</span><span style="color:var(--text3);">›</span></div>`).join('');
   } else {
     const x = FV_AYUDA[i];
     tit.textContent = (i+1)+'. '+x.t;
-    body.innerHTML = `<div style="${css}">${x.h}</div>
-      <div style="display:flex;gap:8px;margin-top:14px;">
-        <button onclick="fvAyudaVer()" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;">☰ Índice</button>
-        ${i>0?`<button onclick="fvAyudaVer(${i-1})" style="padding:9px 14px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;">‹</button>`:''}
-        ${i<FV_AYUDA.length-1?`<button onclick="fvAyudaVer(${i+1})" style="padding:9px 14px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;">›</button>`:''}
+    const nav = `<div style="display:flex;gap:8px;margin-top:14px;">
+        <button onclick="fvAyudaVer()" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;">☰ Índice</button>
+        ${i>0?`<button onclick="fvAyudaVer(${i-1})" style="padding:10px 16px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;">‹ Anterior</button>`:''}
+        ${i<FV_AYUDA.length-1?`<button onclick="fvAyudaVer(${i+1})" style="padding:10px 16px;border-radius:10px;border:none;background:var(--red);color:#fff;font-weight:700;cursor:pointer;">Siguiente ›</button>`:''}
       </div>`;
+    body.innerHTML = `<div class="ay">${x.h}</div>${nav}`;
   }
   body.scrollTop = 0;
 }
@@ -5039,9 +5319,9 @@ function openAyuda(){
   const prev = document.getElementById('fvAyudaModal'); if(prev) prev.remove();
   const m = document.createElement('div');
   m.id = 'fvAyudaModal';
-  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10050;display:flex;align-items:center;justify-content:center;padding:14px;';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10050;display:flex;align-items:center;justify-content:center;padding:10px;';
   m.onclick = e => { if(e.target===m) m.remove(); };
-  m.innerHTML = `<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;max-width:560px;width:100%;padding:16px;color:var(--text);max-height:92vh;display:flex;flex-direction:column;">
+  m.innerHTML = `<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;max-width:640px;width:100%;padding:16px;color:var(--text);max-height:94vh;display:flex;flex-direction:column;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
       <div id="fvAyudaTit" style="font-size:16px;font-weight:800;"></div>
       <button onclick="document.getElementById('fvAyudaModal').remove()" style="background:none;border:none;color:var(--text3);font-size:24px;cursor:pointer;line-height:1;">✕</button>
