@@ -3134,6 +3134,10 @@ function otFechaISO(f){ // "07/07/26" o "07/07/2026" -> "2026-07-07"
   return `${anio}-${m[2]}-${m[1]}`;
 }
 
+// Patentes genéricas usadas para órdenes "varias" (no son una unidad de la flota): se muestran como VARIOS
+const OT_PATENTES_VARIOS = ['AAA001'];
+function otPatenteMostrar(pat){ const p=String(pat||'').toUpperCase(); return OT_PATENTES_VARIOS.indexOf(p)>-1 ? 'VARIOS' : (pat||''); }
+
 /* ---------- Búsqueda de patente de respaldo ---------- */
 const OT_PAT_RE = /^(?:[A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3})$/;   // AB123CD (actual) o ABC123 (anterior)
 function otNormPat(x){ return String(x||'').replace(/[\s.\-_]+/g,'').toUpperCase(); }
@@ -4284,7 +4288,7 @@ function otRenderPreview(){
     html += `
       <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-weight:700;letter-spacing:.03em;">${o.patente}</span>
+          <span style="font-weight:700;letter-spacing:.03em;">${otPatenteMostrar(o.patente)}</span>
           <span style="background:${tipoColor}20;color:${tipoColor};border-radius:12px;padding:2px 8px;font-size:11px;font-weight:600;">${o.tipo}</span>
           <span style="font-size:11px;color:var(--text3);margin-left:auto;">OT ${o.nro||'?'} · ${o.fecha||'?'}</span>
         </div>
@@ -5366,19 +5370,22 @@ function renderDashboard(c) {
     return { sede, mina, sin, total: sede+mina };
   }
   // Última OT cargada de cada lugar: la de fecha más reciente (si empatan, la de número más alto)
-  function ultimaOTLugar(lugar){
+  function ultimaOTLugar(lugar, soloVarios){
     let mejor=null;
     Object.values(otData||{}).forEach(arr=>(arr||[]).forEach(o=>{
       if(o.tipo==='Venta' || !o.nro || clasificarLugarOT(o)!==lugar) return;
+      // las órdenes "VARIOS" (patente genérica) no cuentan como última OT de unidad: se muestran aparte
+      if(OT_PATENTES_VARIOS.indexOf(String(o.patente||'').toUpperCase()) > -1 !== !!soloVarios) return;
       const f=o.fecha_iso||'', n=parseInt(o.nro,10)||0;
       if(!mejor || f>mejor.f || (f===mejor.f && n>mejor.n)) mejor={o,f,n};
     }));
     return mejor ? mejor.o : null;
   }
-  const bloqueUltimaOT = (titulo, color, o) => `<div style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+  const bloqueUltimaOT = (titulo, color, o, varios) => `<div style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
       <div style="font-size:11px;color:var(--text3);"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${color};margin-right:5px;"></span>${titulo}</div>
       ${o ? `<div style="font-size:22px;font-weight:800;color:var(--text);line-height:1.25;">N° ${o.nro}</div>
-      <div style="font-size:11px;color:var(--text2);">${otFechaMostrar(o)}${o.patente?' · '+o.patente:''}</div>` : `<div style="font-size:13px;color:var(--text2);margin-top:4px;">Sin OT cargadas</div>`}
+      <div style="font-size:11px;color:var(--text2);">${otFechaMostrar(o)}${o.patente?' · '+otPatenteMostrar(o.patente):''}</div>` : `<div style="font-size:13px;color:var(--text2);margin-top:4px;">Sin OT cargadas</div>`}
+      ${varios ? `<div style="font-size:11px;color:var(--text3);margin-top:5px;border-top:1px solid var(--border);padding-top:4px;">Varios: N° ${varios.nro} · ${otFechaMostrar(varios)}</div>` : ''}
     </div>`;
   const pctLugar = (n,t) => t>0 ? Math.round(n/t*1000)/10 : null;
   const fmtPct = p => p===null ? '—' : p.toLocaleString('es-AR',{maximumFractionDigits:1})+'%';
@@ -5396,7 +5403,7 @@ function renderDashboard(c) {
   html += `<div class="sec-hdr" style="margin:18px 0 12px;">Intervenciones: Sede vs Mina</div>`;
   html += `<div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px;">
     <div style="font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.04em;margin-bottom:8px;">ÚLTIMA OT CARGADA</div>
-    <div style="display:flex;gap:10px;margin-bottom:16px;">${bloqueUltimaOT('Sede','#0A6EBD',ultimaOTLugar('sede'))}${bloqueUltimaOT('Mina','#FF9500',ultimaOTLugar('mina'))}</div>
+    <div style="display:flex;gap:10px;margin-bottom:16px;">${bloqueUltimaOT('Sede','#0A6EBD',ultimaOTLugar('sede'),ultimaOTLugar('sede',true))}${bloqueUltimaOT('Mina','#FF9500',ultimaOTLugar('mina'),ultimaOTLugar('mina',true))}</div>
     <div style="font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.04em;margin-bottom:10px;">ÓRDENES DE TRABAJO — ${nombreMesDisp}</div>
     ${lugActual.total>0 ? `
     <div style="margin-bottom:12px;">${barraLugar(pSedeAct,pMinaAct)}</div>
