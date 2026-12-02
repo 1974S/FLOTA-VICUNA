@@ -189,6 +189,7 @@ body {
 .dash-kpi .l { font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; line-height:1.2; color:var(--text2); }
 .cmd-row.cmd-solo { display:inline-flex; padding:14px 14px 12px; }
 .cmd-row.cmd-solo .cmd-btn { width:96px; }
+.cmd-row.cmd-5 .cmd-btn { width:20%; }
 .cmd-btn { all:unset; box-sizing:border-box; width:25%; display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer; color:#d5dae3; text-align:center; -webkit-tap-highlight-color:transparent; }
 .cmd-btn .sw-led { width:8px; height:8px; border-radius:50%; background:#37e06b; box-shadow:0 0 7px #37e06b, inset 0 -1px 1px rgba(0,0,0,.4); transition:box-shadow .15s, background .15s; }
 .cmd-btn .sw-base { width:40px; height:46px; border-radius:7px; display:flex; align-items:center; justify-content:center;
@@ -5493,11 +5494,6 @@ function renderDashboard(c) {
       ${lugAnterior.total>0 ? `${barraLugar(pSedeAnt,pMinaAnt)}
       <div style="font-size:11.5px;color:var(--text2);margin-top:6px;">Sede ${fmtPct(pSedeAnt)} <span style="color:var(--text3);">(${lugAnterior.sede})</span> · Mina ${fmtPct(pMinaAnt)} <span style="color:var(--text3);">(${lugAnterior.mina})</span></div>` : `<div style="font-size:12.5px;color:var(--text2);">Sin órdenes cargadas ese mes.</div>`}
     </div>
-    <div style="display:flex;gap:8px;margin-top:12px;">
-      <button onclick="exportarInternosLugar('sede')" style="flex:1;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-weight:600;font-size:12.5px;cursor:pointer;">📋 Internos intervenidos en Sede</button>
-      <button onclick="exportarInternosLugar('mina')" style="flex:1;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-weight:600;font-size:12.5px;cursor:pointer;">📋 Internos intervenidos en Mina</button>
-    </div>
-    <div style="font-size:10.5px;color:var(--text3);margin-top:4px;">Excel con los internos intervenidos desde el inicio del contrato (julio 2026).</div>
     <div style="font-size:10.5px;color:var(--text3);margin-top:8px;">Se clasifica por el nombre: Sede = OT de Diego Ares; Mina = OT de Manzini o Quiroga (se mira el asesor de servicio y, si no figura, el técnico o supervisor; como último recurso, el sector). Entre las dos suman el 100% de las intervenciones.${lugActual.sin>0 ? ` ${lugActual.sin} orden${lugActual.sin!==1?'es':''} de este mes sin poder clasificar (no figura técnico ni sector).` : ''}</div>
   </div>`;
 
@@ -5696,10 +5692,12 @@ function renderDashboard(c) {
   html += kpiContratoHTML(window.__dash);
 
   html += `<div class="sec-hdr" style="margin:2px 0 12px;">Resumen de flota</div>`;
-  if (!soloLectura()) html += `<div class="cmd-row" style="margin-bottom:14px;">
+  if (!soloLectura()) html += `<div class="cmd-row cmd-5" style="margin-bottom:14px;">
     <button onclick="openInformeEjecutivo()" class="cmd-btn cmd-main" title="Informe ejecutivo"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe ejecutivo</span></button>
     <button onclick="openInformeCompleto()" class="cmd-btn" title="Informe de indicadores"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Indicadores</span></button>
     <button onclick="generarPlanillaKPI()" class="cmd-btn" title="Planilla KPI (Excel)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Planilla KPI</span></button>
+    <button onclick="exportarInternosLugar('sede')" class="cmd-btn" title="Internos intervenidos en Sede (Excel, desde inicio del contrato)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Internos Sede</span></button>
+    <button onclick="exportarInternosLugar('mina')" class="cmd-btn" title="Internos intervenidos en Mina (Excel, desde inicio del contrato)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Internos Mina</span></button>
   </div>`;
 
   // Fila: Estado de turnos + Tipos de PM
