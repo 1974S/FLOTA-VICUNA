@@ -296,9 +296,9 @@ body {
   font-size: 18px;
 }
 .brand-text { color: white; }
-.fv-gauges{ display:flex; gap:10px; margin:0 auto; align-items:center; }
-.fv-gauges svg{ width:60px; height:60px; filter:drop-shadow(0 3px 5px rgba(0,0,0,.55)); display:block; }
-@media (max-width:480px){ .fv-gauges{ gap:5px; margin:0 auto; } .fv-gauges svg{ width:46px; height:46px; } }
+.fv-gauges{ flex:1 1 0; min-width:150px; display:flex; gap:14px; align-items:center; justify-content:center; padding:6px 0; }
+.fv-gauges svg{ width:96px; height:96px; filter:drop-shadow(0 3px 6px rgba(0,0,0,.7)); display:block; }
+@media (max-width:480px){ .fv-gauges{ gap:8px; } .fv-gauges svg{ width:72px; height:72px; } }
 .brand-title { font-size: 17px; font-weight: 700; line-height: 1.1; }
 .brand-sub   { font-size: 11px; opacity: 0.75; }
 .btn-add-nav {
@@ -1090,7 +1090,6 @@ function fvBootFin(){ var b=document.getElementById('fvBoot'); if(b) b.remove();
           <div class="brand-sub" id="brandSub">Proyecto Vicuña</div>
         </div>
       </div>
-      <div id="fvGauges" data-notr class="fv-gauges"></div>
       <button class="btn-add-nav" onclick="openAdd()" aria-label="Nuevo turno" style="display:none!important">+</button>
     </div>
     <div class="tabbar">
@@ -1808,7 +1807,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v122';
+const APP_VERSION = 'v123';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -2193,6 +2192,7 @@ function renderTurnos(c) {
       <button onclick="openInformeModal()" class="cmd-btn" title="Informe Excel"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe Excel</span></button>
       <button onclick="openTareasLargas()" class="cmd-btn" title="Unidades con tareas de cadencia mayor a 5.000 km"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Cadencia +5K</span></button>
       <button onclick="openEscaneosQR()" class="cmd-btn" title="Registro de escaneos de QR"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Escaneos QR<span class="qrBadge"></span></span></button>
+      <div id="fvGauges" data-notr class="fv-gauges"></div>
       </div>
       ` : ''}
     </div>
