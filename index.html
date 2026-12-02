@@ -4363,8 +4363,18 @@ function otConfirmImport(){
 
 /* ---------- Historial por unidad ---------- */
 function otHistorial(patente){
-  const hist = (otData[patente]||[]).slice().sort((a,b)=>(a.km_efectivo||0)-(b.km_efectivo||0));
   const vUnidad = (typeof flotaBuscar==='function') ? flotaBuscar(patente) : null;
+  // Mismo historial que muestra la ficha del QR: OT de la unidad (y de su patente anterior) + turnos cerrados a mano
+  const hist = (otData[patente]||[]).slice();
+  if(vUnidad && vUnidad.previa && otData[vUnidad.previa]) otData[vUnidad.previa].forEach(o=>hist.push(o));
+  (Array.isArray(events)?events:[]).forEach(e=>{
+    if(!(e.cumplido && !e.origenOT)) return;
+    if(!(e.dom===patente || (vUnidad && vUnidad.previa && e.dom===vUnidad.previa))) return;
+    const pm = (typeof PMS!=='undefined' && PMS[e.pm]) ? PMS[e.pm] : null;
+    hist.push({ tipo: pm?pm.label:'Turno', km_efectivo:e.kmA||0, fecha_iso:e.fecha||'', fecha:e.fecha||'', nro:'', repuestos:[], trabajos:e.obs?[{desc:e.obs}]:[], total_usd:0 });
+  });
+  // más reciente primero (igual que la ficha del QR)
+  hist.sort((a,b)=> String(b.fecha_iso||'').localeCompare(String(a.fecha_iso||'')) || ((b.km_efectivo||0)-(a.km_efectivo||0)));
   const modal=document.createElement('div');
   modal.id='histModal';
   modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:flex-end;justify-content:center;';
@@ -4380,7 +4390,7 @@ function otHistorial(patente){
         ${ocultarCostos() ? '' : `<div style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:18px;font-weight:700;">${totUsd.toLocaleString('es-AR')}</div><div style="font-size:11px;color:var(--text3);">USD total</div></div>`}
       </div>`;
     hist.forEach(o=>{
-      const tipoColor=o.tipo==='PM'?'#34C759':(o.tipo==='Correctivo'?'#FF9500':'#8E8E93');
+      const tipoColor=/PM/i.test(o.tipo||'')?'#34C759':(/correct/i.test(o.tipo||'')?'#FF9500':(/insp/i.test(o.tipo||'')?'#0A84FF':'#8E8E93'));
       const reps=(o.repuestos||[]).map(r=>`<div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;padding:2px 0;"><span>${r.cant}× ${r.desc}</span>${ocultarCostos() ? '' : `<span style="color:var(--text3);">USD ${(r.usd||0).toLocaleString('es-AR')}</span>`}</div>`).join('');
       const trabs=(o.trabajos||[]).map(t=>`<div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;padding:2px 0;"><span>🔧 ${t.desc}</span>${ocultarCostos() ? '' : `<span style="color:var(--text3);">USD ${(t.usd||0).toLocaleString('es-AR')}</span>`}</div>`).join('');
       rows+=`
@@ -4388,7 +4398,7 @@ function otHistorial(patente){
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
             <span style="background:${tipoColor}20;color:${tipoColor};border-radius:12px;padding:2px 8px;font-size:11px;font-weight:600;">${o.tipo}</span>
             <span style="font-size:13px;font-weight:600;">${(o.km_efectivo||0).toLocaleString('es-AR')} km</span>
-            <span style="font-size:11px;color:var(--text3);margin-left:auto;">${otFechaMostrar(o)} · OT ${o.nro||''}</span>
+            <span style="font-size:11px;color:var(--text3);margin-left:auto;">${otFechaMostrar(o)}${o.nro?' · OT '+o.nro:''}</span>
           </div>
           ${reps}${trabs}
           ${ocultarCostos() ? '' : `<div style="font-size:12px;font-weight:700;text-align:right;margin-top:6px;border-top:1px solid var(--border);padding-top:6px;">Total: USD ${(o.total_usd||0).toLocaleString('es-AR')}</div>`}
