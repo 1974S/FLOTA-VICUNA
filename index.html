@@ -3141,7 +3141,7 @@ function otPatenteMostrar(pat){ const p=String(pat||'').toUpperCase(); return OT
 
 
 /* ---------- Listado de internos intervenidos en mina desde el inicio del contrato (Excel) ---------- */
-function exportarInternosLugar(lugar){
+function exportarInternosLugar(lugar, mes){
   const esSede = lugar==='sede', nombreLugar = esSede ? 'sede' : 'mina';
   if (typeof XLSX === 'undefined') { alert('No se pudo cargar la librería de Excel. Revisá la conexión y probá de nuevo.'); return; }
   const desde = (typeof CONTRATO_INICIO!=='undefined' ? CONTRATO_INICIO : '2026-07') + '-01';
@@ -3150,6 +3150,7 @@ function exportarInternosLugar(lugar){
   const mapa = {}; const detalle = [];
   const sumar = (ref, fecha, origen, tipo, texto) => {
     if (!fecha || fecha < desde) return;
+    if (mes && !String(fecha).startsWith(mes)) return;   // mes elegido (AAAA-MM); vacío = todos desde el inicio del contrato
     const u = unidad(ref); const clave = u ? u.patente : norm(ref); if (!clave) return;
     const m = mapa[clave] = mapa[clave] || { interno: u?u.interno:'', patente: clave, vehiculo: u?u.vehiculo:'(no figura en la flota)', area: u?u.area:'', ot:0, roster:0, primera:fecha, ultima:fecha };
     if (origen==='OT') m.ot++; else m.roster++;
@@ -3170,7 +3171,7 @@ function exportarInternosLugar(lugar){
   // Reparaciones y chequeos de los rosters (solo mina)
   if (!esSede) Object.values(reparacionesReales||{}).forEach(r=> sumar(r.patente, r.fecha, 'Roster', r.tipo, [r.causa, r.reparacionRealizada].filter(Boolean).join(' — ')));
   const filas = Object.values(mapa).sort((a,b)=> (a.interno||'ZZZ').localeCompare(b.interno||'ZZZ', 'es', {numeric:true}) || a.patente.localeCompare(b.patente));
-  if (!filas.length) { alert('Todavía no hay intervenciones de '+nombreLugar+' cargadas desde el inicio del contrato.'); return; }
+  if (!filas.length) { alert('No hay intervenciones de '+nombreLugar+' cargadas '+(mes?'en el mes elegido.':'desde el inicio del contrato.')); return; }
   const f = d => d.split('-').reverse().join('/');
   const wb = XLSX.utils.book_new();
   const h1 = [['Interno','Patente','Vehículo','Área','Cant. OT','Cant. roster','Total intervenciones','Primera intervención','Última intervención']];
@@ -3181,7 +3182,32 @@ function exportarInternosLugar(lugar){
   const ws2 = XLSX.utils.aoa_to_sheet([['Interno','Patente','Fecha','Origen','Tipo','Detalle']].concat(detalle.map(d=>[d[0]||'(sin interno)', d[1], f(d[2]), d[3], d[4], d[5]])));
   ws2['!cols'] = [{wch:12},{wch:11},{wch:12},{wch:9},{wch:22},{wch:60}];
   XLSX.utils.book_append_sheet(wb, ws2, 'Detalle');
-  XLSX.writeFile(wb, 'Internos_intervenidos_'+nombreLugar+'_desde_' + desde.slice(0,7) + '.xlsx');
+  XLSX.writeFile(wb, 'Internos_intervenidos_'+nombreLugar+(mes ? '_'+mes : '_desde_'+desde.slice(0,7))+'.xlsx');
+}
+
+
+// Ventana para elegir el mes (o todos desde el inicio del contrato) antes de descargar el listado de internos
+function abrirSelectorInternos(lugar){
+  const inicio = (typeof CONTRATO_INICIO!=='undefined' ? CONTRATO_INICIO : '2026-07');
+  const hoy = new Date(); const fin = hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0');
+  const nombres = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  let opts = '<option value="">Todos — desde el inicio del contrato</option>';
+  let [y,m] = inicio.split('-').map(Number); const [fy,fm] = fin.split('-').map(Number);
+  const meses = [];
+  while (y<fy || (y===fy && m<=fm)) { meses.push({k:y+'-'+String(m).padStart(2,'0'), n:nombres[m-1]+' '+y}); m++; if (m>12){ m=1; y++; } }
+  meses.reverse().forEach(x=> opts += '<option value="'+x.k+'">'+x.n+'</option>');
+  document.getElementById('selInternosModal')?.remove();
+  const modal = document.createElement('div'); modal.id = 'selInternosModal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  modal.innerHTML = `<div style="background:var(--card,#1a1a1a);border:1px solid var(--border,#333);border-radius:14px;padding:18px;width:100%;max-width:340px;">
+    <div style="font-size:15px;font-weight:800;color:var(--text,#fff);margin-bottom:4px;">Internos intervenidos en ${lugar==='sede'?'Sede':'Mina'}</div>
+    <div style="font-size:12px;color:var(--text3,#888);margin-bottom:12px;">Elegí el mes o todos los meses desde el inicio del contrato.</div>
+    <select id="selInternosMes" style="width:100%;padding:10px;border-radius:10px;background:var(--bg,#000);color:var(--text,#fff);border:1px solid var(--border,#333);font-size:14px;margin-bottom:14px;">${opts}</select>
+    <div style="display:flex;gap:8px;">
+      <button onclick="document.getElementById('selInternosModal').remove()" style="flex:1;padding:10px;border-radius:10px;background:none;border:1px solid var(--border,#333);color:var(--text,#fff);font-weight:600;cursor:pointer;">Cancelar</button>
+      <button onclick="const m=document.getElementById('selInternosMes').value;document.getElementById('selInternosModal').remove();exportarInternosLugar('${lugar}',m)" style="flex:1;padding:10px;border-radius:10px;background:#C00000;border:none;color:#fff;font-weight:700;cursor:pointer;">Descargar Excel</button>
+    </div></div>`;
+  document.body.appendChild(modal);
 }
 
 /* ---------- Búsqueda de patente de respaldo ---------- */
@@ -5696,8 +5722,8 @@ function renderDashboard(c) {
     <button onclick="openInformeEjecutivo()" class="cmd-btn cmd-main" title="Informe ejecutivo"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe ejecutivo</span></button>
     <button onclick="openInformeCompleto()" class="cmd-btn" title="Informe de indicadores"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Indicadores</span></button>
     <button onclick="generarPlanillaKPI()" class="cmd-btn" title="Planilla KPI (Excel)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Planilla KPI</span></button>
-    <button onclick="exportarInternosLugar('sede')" class="cmd-btn" title="Internos intervenidos en Sede (Excel, desde inicio del contrato)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Internos Sede</span></button>
-    <button onclick="exportarInternosLugar('mina')" class="cmd-btn" title="Internos intervenidos en Mina (Excel, desde inicio del contrato)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Internos Mina</span></button>
+    <button onclick="abrirSelectorInternos('sede')" class="cmd-btn" title="Internos intervenidos en Sede (Excel, desde inicio del contrato)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Internos Sede</span></button>
+    <button onclick="abrirSelectorInternos('mina')" class="cmd-btn" title="Internos intervenidos en Mina (Excel, desde inicio del contrato)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Internos Mina</span></button>
   </div>`;
 
   // Fila: Estado de turnos + Tipos de PM
