@@ -1064,7 +1064,7 @@ function fvBootFin(){ var b=document.getElementById('fvBoot'); if(b) b.remove();
           <div class="brand-sub" id="brandSub">Proyecto Vicuña</div>
         </div>
       </div>
-      <button class="btn-add-nav" onclick="openAdd()" aria-label="Nuevo turno">+</button>
+      <button class="btn-add-nav" onclick="openAdd()" aria-label="Nuevo turno" style="display:none!important">+</button>
     </div>
     <div class="tabbar">
       <button class="tab-btn active" onclick="setTab('inicio',this)">Inicio</button>
@@ -1779,7 +1779,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v106';
+const APP_VERSION = 'v107';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
