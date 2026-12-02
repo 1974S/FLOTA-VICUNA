@@ -296,6 +296,9 @@ body {
   font-size: 18px;
 }
 .brand-text { color: white; }
+.fv-gauges{ display:flex; gap:10px; margin:0 auto; align-items:center; }
+.fv-gauges svg{ width:60px; height:60px; filter:drop-shadow(0 3px 5px rgba(0,0,0,.55)); display:block; }
+@media (max-width:480px){ .fv-gauges{ gap:5px; margin:0 auto; } .fv-gauges svg{ width:46px; height:46px; } }
 .brand-title { font-size: 17px; font-weight: 700; line-height: 1.1; }
 .brand-sub   { font-size: 11px; opacity: 0.75; }
 .btn-add-nav {
@@ -1087,6 +1090,7 @@ function fvBootFin(){ var b=document.getElementById('fvBoot'); if(b) b.remove();
           <div class="brand-sub" id="brandSub">Proyecto Vicuña</div>
         </div>
       </div>
+      <div id="fvGauges" data-notr class="fv-gauges"></div>
       <button class="btn-add-nav" onclick="openAdd()" aria-label="Nuevo turno" style="display:none!important">+</button>
     </div>
     <div class="tabbar">
@@ -1804,7 +1808,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v120';
+const APP_VERSION = 'v122';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -5161,6 +5165,50 @@ function descargarQrPng(patente){
    Cada vez que alguien abre la app desde el QR de una unidad se guarda en Firebase
    (qr_escaneos). Los administradores ven un aviso en pantalla al instante y la lista
    en el botón "Escaneos QR" del Tablero de cargas. */
+/* ---------- Relojes tipo tablero (hora y fecha) ---------- */
+function fvLocalePag(){ return ({en:'en-US',pt:'pt-BR',zh:'zh-CN'})[window.FV_LANG] || 'es-AR'; }
+function fvFechaHoraTxt(ts, conSeg){
+  const d = ts ? new Date(ts) : new Date(), loc = fvLocalePag();
+  const f = d.toLocaleDateString(loc,{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+  const h = d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit',second:conSeg?'2-digit':undefined,hour12:false});
+  return f.charAt(0).toUpperCase()+f.slice(1)+' · '+h;
+}
+function fvGaugeBase(id){
+  return `<defs>
+    <linearGradient id="gb${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F4"/><stop offset=".45" stop-color="#A9ADB3"/><stop offset="1" stop-color="#5E6268"/></linearGradient>
+    <radialGradient id="gf${id}" cx=".4" cy=".35" r=".85"><stop offset="0" stop-color="#2A2A2A"/><stop offset="1" stop-color="#050505"/></radialGradient></defs>
+    <circle cx="50" cy="50" r="49" fill="url(#gb${id})"/><circle cx="50" cy="50" r="43.5" fill="#1b1b1b"/><circle cx="50" cy="50" r="42" fill="url(#gf${id})"/>`;
+}
+function fvPt(a, r){ const t=a*Math.PI/180; return [50+r*Math.sin(t), 50-r*Math.cos(t)]; }
+function fvGaugeHora(ts, id){
+  const d = ts ? new Date(ts) : new Date(), h=d.getHours()%12, m=d.getMinutes(), sg=d.getSeconds();
+  let o = fvGaugeBase('h'+id);
+  for(let i=0;i<60;i++){ const g=i%5===0, p1=fvPt(i*6,g?35.5:38), p2=fvPt(i*6,40.5); o+=`<line x1="${p1[0].toFixed(2)}" y1="${p1[1].toFixed(2)}" x2="${p2[0].toFixed(2)}" y2="${p2[1].toFixed(2)}" stroke="${g?'#fff':'#9a9a9a'}" stroke-width="${g?1.6:.7}"/>`; }
+  for(let n=1;n<=12;n++){ const q=fvPt(n*30,29.5); o+=`<text x="${q[0].toFixed(2)}" y="${(q[1]+3.4).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="10" fill="#fff">${n}</text>`; }
+  o+=`<text x="50" y="66" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="6.2" fill="#FFD21F" letter-spacing=".4">HORA</text>`;
+  const hand=(ang,len,w,col)=>{ const e=fvPt(ang,len), t=fvPt(ang+180,6); return `<line x1="${t[0].toFixed(2)}" y1="${t[1].toFixed(2)}" x2="${e[0].toFixed(2)}" y2="${e[1].toFixed(2)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; };
+  o+=hand((h+m/60)*30,20,3.2,'#fff')+hand((m+sg/60)*6,31,2.2,'#fff')+hand(sg*6,35,1.3,'#FF1E1E')+`<circle cx="50" cy="50" r="4.2" fill="#E01010" stroke="#400" stroke-width=".6"/><circle cx="50" cy="50" r="1.3" fill="#222"/>`;
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="Hora">${o}</svg>`;
+}
+function fvGaugeFecha(ts, id){
+  const d = ts ? new Date(ts) : new Date(), dia=d.getDate(), dim=new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(), loc=fvLocalePag();
+  const ang = n => -135 + (n-1)/(dim-1)*270;
+  let o = fvGaugeBase('f'+id);
+  for(let n=1;n<=dim;n++){ const g=(n===1||n%5===0), p1=fvPt(ang(n),g?35.5:38), p2=fvPt(ang(n),40.5); o+=`<line x1="${p1[0].toFixed(2)}" y1="${p1[1].toFixed(2)}" x2="${p2[0].toFixed(2)}" y2="${p2[1].toFixed(2)}" stroke="${g?'#fff':'#9a9a9a'}" stroke-width="${g?1.6:.8}"/>`; }
+  [1,5,10,15,20,25,30].filter(n=>n<=dim).forEach(n=>{ const q=fvPt(ang(n),29.5); o+=`<text x="${q[0].toFixed(2)}" y="${(q[1]+3).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="8.6" fill="#fff">${n}</text>`; });
+  let mes = d.toLocaleDateString(loc,{month:'short'}).replace('.','').toUpperCase();
+  let sem = d.toLocaleDateString(loc,{weekday:'short'}).replace('.','').toUpperCase();
+  o+=`<text x="50" y="66.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="7" fill="#FFD21F">${mes} ${d.getFullYear()}</text>
+      <text x="50" y="76" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="6" fill="#ddd">${sem} ${dia}</text>`;
+  const e=fvPt(ang(dia),34), t=fvPt(ang(dia)+180,7);
+  o+=`<line x1="${t[0].toFixed(2)}" y1="${t[1].toFixed(2)}" x2="${e[0].toFixed(2)}" y2="${e[1].toFixed(2)}" stroke="#FF1E1E" stroke-width="2.2" stroke-linecap="round"/><circle cx="50" cy="50" r="4.4" fill="#E01010" stroke="#400" stroke-width=".6"/><circle cx="50" cy="50" r="1.3" fill="#222"/>`;
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="Fecha">${o}</svg>`;
+}
+function fvGaugesHtml(ts, id){ return fvGaugeHora(ts,id)+fvGaugeFecha(ts,id); }
+(function(){
+  function tick(){ const el=document.getElementById('fvGauges'); if(el){ el.innerHTML=fvGaugesHtml(null,'H'); el.title=fvFechaHoraTxt(null,true); } }
+  tick(); setInterval(tick, 1000);
+})();
 function fvRegistrarEscaneo(pat){
   try{
     if(!pat) return;
@@ -5174,13 +5222,13 @@ function fvRegistrarEscaneo(pat){
     whenAuthReady(()=>{ try{ _dbReal.ref('qr_escaneos').push(reg); }catch(e){ console.warn('qr log', e); } });
   }catch(e){}
 }
-function fvAvisoQR(txt){
+function fvAvisoQR(txt, ts){
   try{
     let d = document.createElement('div');
     d.style.cssText='position:fixed;top:calc(12px + var(--safe-t,0px));left:50%;transform:translateX(-50%);z-index:100050;background:#0B2256;color:#fff;border:1px solid #35D6FF;border-radius:12px;padding:10px 16px;font-size:13.5px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:92%;text-align:center;cursor:pointer;';
-    d.textContent = '📲 ' + txt; d.onclick = ()=>{ d.remove(); openEscaneosQR(); };
+    d.innerHTML = '<div style="display:flex;align-items:center;gap:10px;"><div style="display:flex;gap:6px;flex:none;">' + fvGaugesHtml(ts||Date.now(),'A').replace(/<svg /g,'<svg style="width:58px;height:58px;" ') + '</div><div style="text-align:left;">📲 ' + fvEsc(txt) + '<div style="font-size:12px;font-weight:600;opacity:.9;margin-top:3px;">🕒 ' + fvFechaHoraTxt(ts||null,true) + '</div></div></div>'; d.onclick = ()=>{ d.remove(); openEscaneosQR(); };
     document.body.appendChild(d); setTimeout(()=>{ try{d.remove();}catch(e){} }, 9000);
-    if(window.Notification && Notification.permission==='granted'){ try{ new Notification('QR escaneado', {body: txt}); }catch(e){} }
+    if(window.Notification && Notification.permission==='granted'){ try{ new Notification('QR escaneado', {body: txt+' — '+fvFechaHoraTxt(ts||null,true)}); }catch(e){} }
   }catch(e){}
 }
 function fvQrBadge(n){
@@ -5197,7 +5245,7 @@ window._fvQrNuevos = 0;
       _dbReal.ref('qr_escaneos').orderByChild('ts').startAt(visto+1).limitToLast(200).on('child_added', snap=>{
         const r = snap.val()||{};
         window._fvQrNuevos++; fvQrBadge(window._fvQrNuevos);
-        if(r.ts && r.ts >= inicio) fvAvisoQR('QR escaneado: '+r.patente+(r.interno?' ('+r.interno+')':''));
+        if(r.ts && r.ts >= inicio) fvAvisoQR('QR escaneado: '+r.patente+(r.interno?' ('+r.interno+')':''), r.ts);
       });
       if(window.Notification && Notification.permission==='default'){ try{ Notification.requestPermission(); }catch(e){} }
     }
