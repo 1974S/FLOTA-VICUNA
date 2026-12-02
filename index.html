@@ -3240,8 +3240,9 @@ function otParseText(txt, archivo){
     for(let i=ti;i<lines.length;i++){
       const l=lines[i];
       if(l.indexOf('Total trabajos')===0) break;
-      const mm=/^(.+?)\s+\$\s*([\d.,]+)\s+USD\s*([\d.,]+)$/.exec(l);
-      if(mm && l.indexOf('Descripción')===-1) trab.push({desc:mm[1].trim(),pesos:otNum(mm[2]),usd:otNum(mm[3])});
+      // Acepta "DESCRIPCIÓN $ 1.234,00 USD 0,80" (hojas de mina) y "DESCRIPCIÓN 1.234,00 0,80" (hojas de sede, sin símbolos)
+      const mm=/^(.+?)\s+(?:\$\s*)?(\d[\d.]*,\d{2})\s+(?:USD\s*|US\$\s*|\$\s*)?(\d[\d.]*,\d{2})$/.exec(l);
+      if(mm && l.indexOf('Descripción')===-1 && l.indexOf('Total')!==0 && l.indexOf('Precio')!==0) trab.push({desc:mm[1].trim(),pesos:otNum(mm[2]),usd:otNum(mm[3])});
     }
   }
   d.trabajos=trab;
@@ -4313,14 +4314,23 @@ function otRenderPreview(){
 function otConfirmImport(){
   const ok = otPreview.filter(o=>!o.ERROR && o.patente);
   const nuevosTurnos = [];
-  let omitidas = 0;
+  let omitidas = 0, completadas = 0;
   ok.forEach(o=>{
     const p=o.patente;
     otData[p]=otData[p]||[];
     // evitar duplicado por id o por identidad (patente+nro+km+total, sin depender de la fecha)
     const kNew = otClave(o,p);
     const yaEsta = otData[p].find(x=> x.id===o.id || otClave(x,p)===kNew);
-    if(yaEsta){ omitidas++; o = yaEsta; }
+    if(yaEsta){
+      // Si la OT ya estaba pero se había leído sin trabajos/repuestos (formato de hoja que antes no se reconocía), se completa
+      if((o.trabajos||[]).length > (yaEsta.trabajos||[]).length || (o.repuestos||[]).length > (yaEsta.repuestos||[]).length){
+        if((o.trabajos||[]).length > (yaEsta.trabajos||[]).length) yaEsta.trabajos = o.trabajos;
+        if((o.repuestos||[]).length > (yaEsta.repuestos||[]).length) yaEsta.repuestos = o.repuestos;
+        ['total_pesos','total_usd'].forEach(k=>{ if(o[k]!=null) yaEsta[k]=o[k]; });
+        completadas++;
+      } else omitidas++;
+      o = yaEsta;
+    }
     else otData[p].push(o);
     // generar turno en el calendario si tiene fecha
     if(o.fecha_iso){
@@ -4358,7 +4368,7 @@ function otConfirmImport(){
   } catch(e){ console.warn('guardar turnos OT', e); }
   document.getElementById('importModal')?.remove();
   render();
-  if(omitidas) alert('Se omitieron '+omitidas+' OT que ya estaban cargadas (duplicadas).');
+  if(omitidas || completadas) alert((completadas?('Se completaron los trabajos/repuestos de '+completadas+' OT que ya estaban cargadas.\n'):'')+(omitidas?('Se omitieron '+omitidas+' OT que ya estaban cargadas (duplicadas).'):''));
 }
 
 /* ---------- Historial por unidad ---------- */
@@ -5495,7 +5505,7 @@ function renderDashboard(c) {
     {cod:'10', nombre:'CABINA', re:/cabina|asiento|funda|tapizad|parabrisas|lavaparab|escobilla|vidrio|espejo|retrovisor|puerta|cerradura|climatiz|calefaccion|anti[\s-]?e[xs]plosiv/,
       subs:[ {nombre:'Film antiexplosivo', re:/anti[\s-]?e[xs]plosiv/}, {nombre:'Escobillas y lavaparabrisas', re:/escobilla|parabrisas|lavaparab/}, {nombre:'Vidrios y espejos', re:/vidrio|espejo|retrovisor/}, {nombre:'Asientos y fundas', re:/asiento|funda|tapizad/},
              {nombre:'Puertas y cerraduras', re:/puerta|cerradura/}, {nombre:'Climatización', re:/climatiz|calefaccion/}, {nombre:'Cabina (general)', re:/cabina/} ]},
-    {cod:'11', nombre:'LAVADO COMPLETO', re:/lavado\s+completo/},
+    {cod:'11', nombre:'LAVADO COMPLETO', re:/\blav\w*\s+completo/},
     {cod:'12', nombre:'CAMBIO DE PERTIGA', re:/pertiga/}
   ];
   const CATEGORIAS_INT = [
@@ -5509,11 +5519,12 @@ function renderDashboard(c) {
     // Se mira todo el texto de la intervención en este orden: 1) reparación de un sistema (02 al 10),
     // 2) cambio de pértiga, 3) lavado completo. Así una orden que trae un embrague (por ejemplo)
     // y además un lavado cuenta como embrague, y el lavado/pértiga solo cuentan si no hay otra reparación.
-    const ts = campos.map(sinAcentos).filter(Boolean);
+    // "aceite de motor" es un insumo de servicio, no una reparación del sistema motor
+    const ts = campos.map(sinAcentos).map(t=>t.replace(/aceite\s+(de\s+)?motor/g,'aceite')).filter(Boolean);
     const REPARACION = SISTEMAS_REP.filter(x=>x.cod!=='11' && x.cod!=='12');
     for (const t of ts) for (const x of REPARACION) if (x.re.test(t)) return x.cod;
     for (const t of ts) if (/pertiga/.test(t)) return '12';
-    for (const t of ts) if (/lavado\s+completo/.test(t)) return '11';
+    for (const t of ts) if (/\blav\w*\s+completo/.test(t)) return '11';
     return null;
   }
   // Subcategoría dentro de una categoría: la primera que coincide con el texto; si ninguna, "Otros".
