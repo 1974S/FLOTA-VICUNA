@@ -1801,7 +1801,10 @@ function renderInicio(c) {
       <div class="kpi-card kpi-orange" onclick="openInformePM()" style="cursor:pointer;" title="Unidades a las que les faltan 200 km o menos para el PM"><div class="kpi-num">${prox}</div><div class="kpi-lbl">Por vencer</div></div>
       <div class="kpi-card kpi-red"><div class="kpi-num">${venc}</div><div class="kpi-lbl">Vencidos</div></div>
     </div>
-    ${buildCal()}
+    ${buildCal()}`;
+  // Análisis de mantenimiento primero; "Próximos turnos" va al final de todo
+  html += ((typeof otRenderGraficos==='function' && !(typeof ocultarCostosRol==='function' && ocultarCostosRol())) ? otRenderGraficos() : '');
+  html += `
     <div class="sec-hdr" style="display:flex;align-items:center;justify-content:space-between;">
       <span>${sectionTitle}</span>
       ${selDay ? `<span style="color:var(--red);font-size:13px;cursor:pointer;font-weight:600;" onclick="clearDay()">Ver todos ✕</span>` : ''}
@@ -1815,7 +1818,6 @@ function renderInicio(c) {
   }
 
   html += `</div>`;
-  html += ((typeof otRenderGraficos==='function' && !(typeof ocultarCostosRol==='function' && ocultarCostosRol())) ? otRenderGraficos() : '');
   c.innerHTML = html;
   bindCards(c);
   c.querySelector('#mc-prev')?.addEventListener('click', () => { vDate = new Date(vDate.getFullYear(), vDate.getMonth()-1, 1); render(); });
