@@ -1774,7 +1774,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v103';
+const APP_VERSION = 'v104';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -6149,9 +6149,9 @@ function otRenderGraficos(){
   const topUni=Object.entries(uniUsd).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const maxUni=Math.max(...topUni.map(x=>x[1]),1);
 
-  const bar=(label,val,max,color,extra)=>`
+  const bar=(label,val,max,color,extra,raw)=>`
     <div style="margin-bottom:7px;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-bottom:2px;"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70%;">${label}</span><span style="color:var(--text3);">${extra}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-bottom:2px;"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70%;"${raw?' data-notr':''}>${label}</span><span style="color:var(--text3);">${extra}</span></div>
       <div style="background:var(--border);border-radius:6px;height:8px;overflow:hidden;"><div style="width:${Math.max(4,val/max*100)}%;height:100%;background:${color};border-radius:6px;"></div></div>
     </div>`;
 
@@ -6159,7 +6159,7 @@ function otRenderGraficos(){
     <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:10px;">
       <div style="font-size:13px;font-weight:700;margin-bottom:10px;">${titulo}</div>${contenido}</div>`;
 
-  const g1=topRep.map(([d,c])=>bar(d,c,maxRep,'#5856D6',ocultarCostos() ? `${c} u` : `${c} u · USD ${(repUsd[d]||0).toLocaleString('es-AR')}`)).join('');
+  const g1=topRep.map(([d,c])=>bar(d,c,maxRep,'#5856D6',ocultarCostos() ? `${c} u` : `${c} u · USD ${(repUsd[d]||0).toLocaleString('es-AR')}`,1)).join('');
   const totInt=tipoCnt.PM+tipoCnt.Correctivo+tipoCnt.Otro;
   const g2=`<div style="display:flex;gap:8px;">
       <div style="flex:1;text-align:center;"><div style="font-size:22px;font-weight:700;color:#34C759;">${tipoCnt.PM}</div><div style="font-size:11px;color:var(--text3);">PM</div></div>
@@ -6167,7 +6167,7 @@ function otRenderGraficos(){
       <div style="flex:1;text-align:center;"><div style="font-size:22px;font-weight:700;color:#8E8E93;">${tipoCnt.Otro}</div><div style="font-size:11px;color:var(--text3);">Otro</div></div>
     </div>`;
   const g3=meses.map(([m,v])=>{ const d=new Date(m+'-01T12:00:00'); const lbl=MONTHS[d.getMonth()]+' '+d.getFullYear(); return bar(lbl,v,maxMes,'#FF9500','USD '+v.toLocaleString('es-AR')); }).join('');
-  const g4=topUni.map(([p,v])=>bar(p,v,maxUni,'#FF3B30','USD '+v.toLocaleString('es-AR'))).join('');
+  const g4=topUni.map(([p,v])=>bar(p,v,maxUni,'#FF3B30','USD '+v.toLocaleString('es-AR'),1)).join('');
 
   return `<div style="padding:0 16px 8px;">
     <div class="sec-hdr" style="margin:6px 0 10px;">Análisis de mantenimiento</div>
