@@ -1804,7 +1804,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v114';
+const APP_VERSION = 'v115';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -2435,34 +2435,37 @@ whenAuthReady(()=> db.ref('kpi_seguimiento').on('value', snap => {
 const FV_MATRIZ_PM = {"pm":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40],"km":[5000,10000,15000,20000,25000,30000,35000,40000,45000,50000,55000,60000,65000,70000,75000,80000,85000,90000,95000,100000,105000,110000,115000,120000,125000,130000,135000,140000,145000,150000,155000,160000,165000,170000,175000,180000,185000,190000,195000,200000],"rows":[["1 - ACEITE DE MOTOR","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",""],["2 - SELLO O ARANDELA DE TAPÓN DE CARTER","IRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIR",""],["3 - FILTRO DE ACEITE DE MOTOR","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",""],["4 - FILTRO DE AIRE","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",""],["5 - BUJÍAS (ORIGINALES)","","SE CHEQUEA CADA 10.000 Km O SE CAMBIA EL JUEGO CUANDO FALLA ALGUNA"],["6 - DIAGNOSTICO","","SE REALIZA DIAGNOSTICO COMPUTARIZADO CADA 10.000 Km"],["7 - CORREA DE SERVICIO","IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",""],["8 - CORREA O CADENA DE DISTRIBUCIÓN","","SE CAMBIA CADA 75.000 Km"],["9 - SISTEMA DE ESCAPE","IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",""],["10 - FILTRO DE COMBUSTIBLE","RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",""],["11 - ESCOBILLAS DE LIMPIAPARABRISAS","","SE CHEQUEA CADA 5.000 Km Y DE SER NECESARIO O A SOLICITUD DEL CLIENTE O POR CAMBIO DE PARABRISA SE CAMBIA"],["12 - SISTEMA DE REFRIGERACIÓN","","SE INSPECCIONA CADA 2500 Km Y DE SER NECESARIO SE CAMBIA COMPONENTE DAÑADO"],["13 - CABLE DE FRENO DE ESTACIONAMIENTO","","SE INSPECCIONA CADA 2500Km Y DE SER NECESARIO SE CAMBIA"],["14 - REFRIGERANTE MOTOR (LLC)","","SE CAMBIA CADA 80.000 Km O UNA REPARACION DE MOTOR"],["15 - ACEITE DE DIFERENCIALES","","SE CAMBIA CADA 80.000 Km"],["16 - SISTEMA DE FRENOS (INC. LÍQUIDO)","","SE INSPECCIONA CADA 2500 Km Y DE SER NECESARIO SE CAMBIA COMPONENTE DAÑADO"],["17 - SISTEMA DE EMBRAGUE (INC. LÍQUIDO)","IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",""],["18 - ACEITE DE TRANSMISIÓN","","SE CAMBIA CADA 80.000 Km"],["19 - ACEITE DE TRANSFERENCIA","","SE CAMBIA CADA 80.000 Km"],["20 - ARANDELA DE TAPÓN DE NIVEL","IRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIRIR",""],["21 - CARROCERÍA","IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",""],["22 - SISTEMA DE DIRECCIÓN","IIIRIIIRIIIRIIIRIIIRIIIRIIIRIIIRIIIRIIIR",""],["23 - SISTEMA DE SUSPENSIÓN","","SE INSPECCIONA CADA 5.000 Km Y DE SER NECESARIO SE CAMBIA COMPONENTE DAÑADO"],["24 - SISTEMA DE TREN DE FUERZA","","SE INSPECCIONA CADA 5.000 Km Y DE SER NECESARIO SE CAMBIA COMPONENTE DAÑADO"],["25 - ENGRASE DE VEHÍCULO","","SE REALIZA ENGRASE A CRUCETAS DE CARDAN CADA 5.000 Km"],["26 - AIRE ACONDICIONADO/CALEFACCIÓN","IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",""],["27 - SISTEMA ELÉCTRICO","IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",""],["28 - NEUMÁTICOS","","SE INSPECCIONA CADA 5.000 Km Y DE SER NECESARIO SE RECOMIENDA EL CAMBIO DE NEUMATICO O LLANTA"],["29 - BATERÍA","","SE CAMBIA CADA 1 AÑO"],["30 - CONTROL DE CALIDAD","","SE REALIZA CONTROL DE CALIDAD CADA 5.000 Km"],["31 - MUESTRA DE ACEITE DE MOTOR","","SE REALIZA TOMA DE MUESTRA DE LUBRICANTE DE MOTOR EN TODOS LOS PM Y CAMBIO DE FLUIDO"],["32 - TOMA PRECION DE ACEITE DE MOTOR","","SE REALIZA TOMA DE PRESION DE LUBRICANTE DE MOTOR EN TODOS LOS PM Y CAMBIO DE FLUIDO"],["33 - INTER PM 1250","","SE REALIZA INTER PM A LOS 2.500 Km (CAMBIO DE FILTRO DE ADMISION Y LIMPIEZA DE ADMISION)"],["34 - LIQUIDO DE FRENOS","","CAMBIAR CADA 40.000km"],["35 - AGREGADO DE ADITIVO","","SE REALIZA CUANDO LOS PPM DE SILICE ESTAN MUY POR ARRIBA DE LO NORMAL"],["36 - LIMPIEZA DE ADMISION COMPLETA","","SE REALIZA CUANDO LOS PPM DE SILICE ESTAN MODERADAMENTE POR ARRIBA DE LO NORMAL"],["37 - CAMBIO DE VISCOCIDAD DE ACEITE","","SE REALIZA CUANDO LOS LOS VALORES DE PRESION ESTAN moderadamente POR DEBAJO DE LO NORMAL"],["38 - CHEQUEO Y CAMBIODE CINTURONES","","SE REALIZA INSPECION EN TODOS LOS PM Y DE SER NECESARIO SE CAMBIA"],["39 - LAVADO A VAPOR DE EVAPORADOR A/C","","SE REALIZA LAVADO A VAPOR DE CONDENSADOR Y RADIADOR DE REFRIGERANTE SEGÚN NECESIDAD DE LOS SISTEMAS"]]};
 function fvMatrizPMHtml(){
   const M = FV_MATRIZ_PM, N = n => Number(n).toLocaleString('es-AR');
-  const cw = 'min-width:30px;width:30px;';
-  const head = (lbl, arr, fmt) => `<tr><th style="position:sticky;left:0;z-index:2;background:#CC0000;color:#fff;text-align:left;padding:6px 8px;font-size:11px;min-width:150px;max-width:150px;">${lbl}</th>${arr.map(v=>`<th style="${cw}background:#CC0000;color:#fff;font-size:10.5px;padding:6px 2px;text-align:center;">${fmt(v)}</th>`).join('')}</tr>`;
-  const cellR = 'background:#FF453A;color:#fff;', cellI = 'background:#0A84FF;color:#fff;';
+  const cw = 'min-width:30px;width:30px;', BD = 'border:1px solid #000;';
+  const head = (lbl, arr, fmt, fs) => `<tr><th style="position:sticky;left:0;z-index:2;background:#FF0000;color:#fff;text-align:center;padding:5px 6px;font-size:${fs}px;min-width:150px;max-width:150px;${BD}">${lbl}</th>${arr.map(v=>`<th style="${cw}background:#FF0000;color:#fff;font-size:${fs}px;padding:5px 2px;text-align:center;${BD}">${fmt(v)}</th>`).join('')}</tr>`;
+  const cellR = 'background:#595959;color:#fff;', cellI = 'background:#FFD966;color:#000;';
   const rows = M.rows.map(r => {
-    const nm = `<td style="position:sticky;left:0;z-index:1;background:var(--card);padding:6px 8px;font-size:11px;font-weight:600;color:var(--text);min-width:150px;max-width:150px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);">${r[0]}</td>`;
+    const nm = `<td style="position:sticky;left:0;z-index:1;background:#fff;padding:5px 6px;font-size:10.5px;color:#000;min-width:150px;max-width:150px;${BD}">${r[0]}</td>`;
     if(r[1]){
-      return `<tr>${nm}${r[1].split('').map(c=>`<td style="${cw}text-align:center;font-size:10.5px;font-weight:800;padding:5px 0;border-bottom:1px solid var(--border);${c==='R'?cellR:(c==='I'?cellI:'')}">${c==='-'?'':c}</td>`).join('')}</tr>`;
+      return `<tr>${nm}${r[1].split('').map(c=>`<td style="${cw}text-align:center;font-size:10.5px;font-weight:800;padding:4px 0;${BD}${c==='R'?cellR:(c==='I'?cellI:'')}">${c==='-'?'':c}</td>`).join('')}</tr>`;
     }
-    return `<tr>${nm}<td colspan="${M.pm.length}" style="border-bottom:1px solid var(--border);padding:0;"><div style="position:sticky;left:150px;width:calc(100vw - 210px);max-width:520px;padding:6px 10px;font-size:11px;color:var(--text2);white-space:normal;line-height:1.35;">${r[2]}</div></td></tr>`;
+    return `<tr>${nm}<td colspan="${M.pm.length}" style="background:#FF0000;padding:0;${BD}"><div style="position:sticky;left:150px;width:calc(100vw - 210px);max-width:520px;padding:5px 10px;font-size:10.5px;font-weight:800;color:#fff;text-align:center;white-space:normal;line-height:1.3;">${r[2]}</div></td></tr>`;
   }).join('');
+  let logo = ''; try{ logo = `<img src="${FREDDY_LOGO}" alt="FREDDY" style="height:34px;display:block;">`; }catch(e){}
   return `<div style="margin-bottom:18px;">
-    <div style="font-size:13px;font-weight:800;color:var(--text);margin-bottom:2px;">PLAN DE MANTENIMIENTO DE FLOTA TOYOTA HILUX — CADENCIA 5.000 km</div>
-    <div style="font-size:11.5px;color:var(--text3);margin-bottom:8px;">Plan compartido · deslizá hacia el costado para ver los 40 PM (hasta 200.000 km).</div>
-    <div data-notr style="overflow:auto;-webkit-overflow-scrolling:touch;max-height:68vh;border:1px solid var(--border);border-radius:12px;background:var(--card);">
-      <table style="border-collapse:separate;border-spacing:0;">
-        <thead>${head('N° de PM', M.pm, v=>v)}${head('Intervalo (km)', M.km, v=>N(v))}</thead>
+    <div data-notr style="border:1px solid #000;border-radius:10px 10px 0 0;overflow:hidden;display:flex;align-items:stretch;background:#fff;">
+      <div style="padding:6px 10px;display:flex;align-items:center;border-right:1px solid #000;">${logo}</div>
+      <div style="flex:1;background:#FF0000;color:#fff;font-weight:800;font-size:12.5px;text-align:center;padding:8px 6px;display:flex;align-items:center;justify-content:center;line-height:1.25;">PLAN DE MANTENIMIENTO DE FLOTA TOYOTA HILUX - CADENCIA 5.000 Km</div>
+    </div>
+    <div data-notr style="overflow:auto;-webkit-overflow-scrolling:touch;max-height:68vh;border:1px solid #000;border-top:none;border-radius:0 0 10px 10px;background:#fff;">
+      <table style="border-collapse:collapse;">
+        <thead>${head('Número de PM', M.pm, v=>v, 12)}${head('INTERVALO DE SERVICIO (km)', M.km, v=>N(v), 8)}</thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
-    <div style="display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--text2);align-items:center;">
-      <b>Referencias:</b>
-      <span><span style="display:inline-block;width:18px;height:18px;border-radius:4px;background:#0A84FF;color:#fff;text-align:center;font-weight:800;font-size:11px;line-height:18px;">I</span> Inspeccionar</span>
-      <span><span style="display:inline-block;width:18px;height:18px;border-radius:4px;background:#FF453A;color:#fff;text-align:center;font-weight:800;font-size:11px;line-height:18px;">R</span> Reemplazar</span>
+    <div style="font-size:11.5px;color:var(--text3);margin:6px 2px 8px;">Plan compartido · deslizá hacia el costado para ver los 40 PM (hasta 200.000 km).</div>
+    <div data-notr style="display:inline-block;border:1px solid #000;background:#fff;font-size:11px;">
+      <div style="text-align:center;padding:2px 12px;color:#000;border-bottom:1px solid #000;">REFERENCIAS</div>
+      <div style="background:#FFD966;color:#000;padding:2px 12px;border-bottom:1px solid #000;">I - INSPECCIONAR</div>
+      <div style="background:#595959;color:#fff;font-weight:800;padding:2px 12px;">R: REEMPLAZAR</div>
     </div>
     <div style="font-size:13px;font-weight:800;color:var(--text);margin:20px 0 4px;letter-spacing:.04em;text-transform:uppercase;">Checklist del PM</div>
   </div>`;
 }
-
 function renderPlan(c) {
   if (!planData) {
     c.innerHTML = `<div class="empty"><div class="empty-icon">⏳</div><div class="empty-txt">Cargando plan...</div></div>`;
