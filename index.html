@@ -1881,6 +1881,7 @@ function renderTurnos(c) {
     </div>
     <div style="padding:0 16px 10px;">
       ${(typeof esAdmin==='function' && esAdmin()) ? `
+      <div class="sec-hdr" style="margin:2px 0 10px;">Tablero de cargas</div>
       <div class="cmd-row">
       <button onclick="document.getElementById('inputTurnosExcel').click()" class="cmd-btn" title="Importar turnos (Excel)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Turnos Excel</span></button>
       <input type="file" id="inputTurnosExcel" accept=".xlsx,.xls" style="display:none;" onchange="importarTurnosExcel(this.files[0])">
