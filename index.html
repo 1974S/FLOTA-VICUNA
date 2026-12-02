@@ -1038,7 +1038,7 @@ html[data-theme="light"] .alert-warn { background:rgba(255,170,0,.14); border-co
 .tabbar .tab-btn{flex:0 0 auto;padding-left:9px;padding-right:9px;letter-spacing:.05em;white-space:nowrap;}
 
 /* botón SALIR: mismo estilo que los demás botones móviles */
-html #logoutBtn.theme-btn, html[data-theme] #logoutBtn.theme-btn{ left:auto !important; right:20px; bottom:calc(112px + var(--safe-b)); width:62px !important; height:auto !important; margin:0 !important; border:none !important; border-radius:0 !important; background:none !important; box-shadow:none !important; color:inherit; display:flex !important; }
+html #logoutBtn.theme-btn, html[data-theme] #logoutBtn.theme-btn{ left:auto; right:20px; bottom:calc(112px + var(--safe-b)); width:62px !important; height:auto !important; margin:0 !important; border:none !important; border-radius:0 !important; background:none !important; box-shadow:none !important; color:inherit; display:flex !important; }
 .logout-btn .tb-bar{ background:#ff453a; box-shadow:0 0 8px #ff453a; }
 html[data-theme="light"] #logoutBtn.theme-btn svg{ stroke:#fff; }
 </style>
@@ -1785,7 +1785,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v108';
+const APP_VERSION = 'v109';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
