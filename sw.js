@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vicuna-v118';
+const CACHE_NAME = 'vicuna-v119';
 const LIBS_CACHE = 'vicuna-libs-1';      // librerías externas: no cambian nunca, se guardan una sola vez
 const ASSETS = [
   './index.html',
