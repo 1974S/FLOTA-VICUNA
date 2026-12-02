@@ -1893,6 +1893,7 @@ function renderTurnos(c) {
       ${MOSTRAR_VALORES ? `<button onclick="openPresupuestoModal()" class="cmd-btn" title="Generar presupuesto"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Presupuesto</span></button>` : ''}
       ${MOSTRAR_VALORES ? `<button onclick="openRemitoModal()" class="cmd-btn" title="Generar remito"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Remito</span></button>` : ''}
       <button onclick="openInformeModal()" class="cmd-btn" title="Informe Excel"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe Excel</span></button>
+      <button onclick="openAyuda()" class="cmd-btn" title="Ayuda — manual de usuario"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Ayuda</span></button>
       </div>
       ` : ''}
     </div>
@@ -4926,6 +4927,131 @@ function fvInformePMDatos(){
     hoy: (()=>{ const d=new Date(); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); })()
   };
 }
+/* ═══════ Ayuda: manual de usuario (índice de temas) ═══════ */
+const FV_AYUDA = [
+ {t:'Primeros pasos y accesos', h:`
+  <p>Al abrir la app se pide un <b>PIN de acceso</b>. Según el PIN se entra con uno de estos roles:</p>
+  <ul><li><b>Administrador:</b> acceso completo (carga, edición, importaciones, informes).</li>
+  <li><b>Supervisor:</b> solo la pestaña Turnos, sin costos.</li>
+  <li><b>Supervisor Vicuña:</b> ve todas las pestañas pero en <b>solo lectura</b>: no carga, no modifica y no descarga.</li></ul>
+  <p>La <b>ficha de una unidad por QR</b> se abre sin PIN y solo permite consultar esa unidad.</p>
+  <p>Los botones redondos flotantes (modo día/noche, comando de voz y nuevo turno) se pueden mover; con el comando de voz «restablecer botones» vuelven a su lugar.</p>
+  <p>Para actualizar la app a una versión nueva: recargá con <b>Ctrl+F5</b> (o cerrá y abrí la app dos veces en el celular).</p>`},
+ {t:'Inicio', h:`
+  <p>Es la pantalla de resumen rápido:</p>
+  <ul><li><b>Tarjetas superiores:</b> turnos cargados, unidades de la flota, unidades por vencer (a 200 km o menos del PM) y vencidas. Tocar «Por vencer» abre el Informe PM.</li>
+  <li><b>Calendario:</b> muestra los turnos por día. Tocar un día filtra los turnos de ese día; «Ver todos ✕» vuelve a la lista general.</li>
+  <li><b>Análisis de mantenimiento:</b> repuestos más consumidos, intervenciones por tipo (PM, correctivo, otro) y, si el rol lo permite, costos.</li>
+  <li><b>Próximos turnos:</b> al final de la pantalla, lista de los turnos a partir de hoy.</li></ul>`},
+ {t:'Turnos', h:`
+  <p>Lista de todos los turnos (servicios agendados y órdenes de trabajo cargadas).</p>
+  <ul><li><b>Buscador:</b> por patente, interno, área o técnico.</li>
+  <li><b>Tocar un turno</b> abre el detalle: tareas, repuestos, kilometraje y estado. Se pueden tildar las tareas y marcar el turno como <b>cumplido</b>.</li>
+  <li><b>Nuevo turno:</b> botón flotante «NUEVO» (o comando de voz «nuevo turno»). Se elige unidad, fecha, tipo de servicio y km.</li>
+  <li><b>Estados:</b> al día, próximo al límite o vencido, según el km del PM y la fecha.</li></ul>
+  <p>El Administrador además ve el <b>Tablero de cargas</b> (ver tema siguiente).</p>`},
+ {t:'Tablero de cargas (botones de Turnos)', h:`
+  <p>Panel de botones del Administrador, en la parte superior de la pestaña Turnos:</p>
+  <ul><li><b>Turnos Excel:</b> importa turnos desde una planilla Excel.</li>
+  <li><b>OT PDF:</b> importa órdenes de trabajo desde los PDF «Hoja de explicación de trabajos y costos» (ver tema «Importar órdenes de trabajo»).</li>
+  <li><b>Predictivo → Inspec.:</b> convierte los turnos «Predictivo» en «Inspección».</li>
+  <li><b>PM 10K → PM 5K:</b> pasa los PM de 10.000 km al plan de PM de 5.000 km.</li>
+  <li><b>Fechas OT 2020:</b> corrige OT que quedaron con fecha del año 2020.</li>
+  <li><b>Quitar duplicadas:</b> elimina órdenes de trabajo repetidas.</li>
+  <li><b>Informe Excel:</b> genera un informe en Excel de los turnos/intervenciones.</li>
+  <li><b>Ayuda:</b> este manual.</li></ul>`},
+ {t:'Importar órdenes de trabajo (OT PDF)', h:`
+  <ol><li>Tocar <b>OT PDF</b> y elegir uno o varios PDF (un PDF puede traer varias OT).</li>
+  <li>La app lee número de OT, fecha, patente, trabajos y repuestos y muestra una <b>vista previa</b>. Si no detecta la patente, lo indica en el diagnóstico de cada OT.</li>
+  <li>Confirmar la importación. Las OT ya cargadas no se duplican; si una OT existente no tenía trabajos o repuestos, se completa.</li></ol>
+  <p><b>Sede y Mina</b> tienen numeración de OT independiente. La patente genérica <b>AAA001</b> se muestra como «Varios».</p>
+  <p>Después de importar, se puede usar «Quitar duplicadas» si hiciera falta.</p>`},
+ {t:'Dashboard', h:`
+  <p>Tablero de indicadores del contrato:</p>
+  <ul><li><b>Tarjetas superiores:</b> unidades con PM pasado, próximas a PM y turnos cumplidos.</li>
+  <li><b>Disponibilidad de la flota</b> del mes, con comparación contra el mes anterior.</li>
+  <li><b>MKBF y MKBF programado:</b> km medios entre fallas y entre PM realizados.</li>
+  <li><b>Indicadores KPI del contrato:</b> cuadro mensual (verde cumple la meta, rojo no cumple, amarillo mes en curso, gris sin datos). Un mes sin datos, por ejemplo el mes en curso con OT pendientes de procesar, aparece como «sin datos».</li>
+  <li><b>Sede vs Mina:</b> comparación de intervenciones y <b>última OT cargada</b> de cada lugar (las OT «Varios» se muestran aparte).</li>
+  <li><b>Resumen de flota:</b> barra de botones de informes (ver tema siguiente) y gráficos de estado de turnos y tipos de PM.</li></ul>`},
+ {t:'Informes y descargas (barra de Resumen de flota)', h:`
+  <ul><li><b>Informe ejecutivo:</b> resumen del período, descargable en PDF y Word.</li>
+  <li><b>Indicadores:</b> informe completo de indicadores, en PDF y Word.</li>
+  <li><b>Planilla KPI:</b> planilla Excel de KPI del contrato.</li>
+  <li><b>Internos Sede / Internos Mina:</b> listado de unidades intervenidas en cada lugar. Se elige el mes o «todo desde el inicio del contrato» y el formato: Excel, Word o PDF.</li>
+  <li><b>Informe KPI (mes):</b> informe mensual de KPI en Word, del mes seleccionado en el cuadro de KPI.</li>
+  <li><b>Roster reparac.:</b> carga el Excel del roster de reparaciones (solo Administrador).</li></ul>
+  <p>En el rol Supervisor Vicuña (solo lectura) estos botones no aparecen.</p>`},
+ {t:'Flota', h:`
+  <p>Listado de todas las unidades del contrato.</p>
+  <ul><li><b>Buscador:</b> por patente, interno o modelo.</li>
+  <li><b>Tocar una unidad</b> abre su ficha (ver tema siguiente).</li>
+  <li><b>Informe PM:</b> unidades con el PM pasado y las próximas a vencer (a 200 km o menos), con el turno de PM agendado si lo tienen.</li>
+  <li><b>Hoja de QR:</b> imprime los códigos QR de las unidades.</li>
+  <li><b>＋ Nueva unidad</b> (Administrador): da de alta una unidad que no está en la lista base.</li></ul>`},
+ {t:'Ficha de unidad y códigos QR', h:`
+  <p>La ficha muestra los datos de la unidad, el <b>km actual</b>, cuánto falta para el próximo PM y el <b>historial de intervenciones</b>: órdenes de trabajo de la unidad (y de su patente anterior) más los turnos cerrados a mano, del más nuevo al más viejo.</p>
+  <p>Es la misma información en la computadora y al escanear el QR con el celular.</p>
+  <p>Cada unidad tiene un QR que abre su ficha. Se pueden imprimir etiquetas individuales o la hoja completa desde la pestaña Flota.</p>`},
+ {t:'Plan PM', h:`
+  <p>Plan oficial de mantenimiento preventivo <b>PM 5.000 km</b> (uso severo: cada 5.000 km; 1 hora de ralentí equivale a 70 km).</p>
+  <ul><li>Lista de tareas con sus repuestos asociados.</li>
+  <li>El Administrador puede <b>editar</b> el plan, agregar tareas (+ Tarea) y tildar tareas hechas.</li>
+  <li>El usuario de solo lectura solo puede consultarlo.</li></ul>`},
+ {t:'Comando de voz', h:`
+  <p>Botón del micrófono (centro, abajo). Funciona en Chrome o Edge con el micrófono permitido.</p>
+  <ul><li>«abrir AG287TV» / «ficha VL103» / «buscar VL»: abre la ficha de una unidad.</li>
+  <li>«cuánto le falta a OTV221»: km para el próximo PM.</li>
+  <li>«unidades con PM pasado», «unidades próximas a PM», «informe PM».</li>
+  <li>«turnos cumplidos», «cuántos turnos hay», «cuántas unidades tiene la flota».</li>
+  <li>«ir a dashboard / flota / turnos / inicio / plan PM».</li>
+  <li>«nuevo turno» (con o sin «para» y la patente).</li>
+  <li>«modo noche», «modo día», «restablecer botones», «cerrar».</li>
+  <li>«ayuda» muestra los comandos; «aprender» permite enseñarle frases nuevas.</li></ul>
+  <p>Los comandos solo consultan y navegan; no modifican datos.</p>`},
+ {t:'Preguntas frecuentes', h:`
+  <ul><li><b>«Sin patente detectada» al importar:</b> el PDF no tenía la patente en el lugar esperado. Revisar el diagnóstico de la vista previa y corregir la OT.</li>
+  <li><b>Un indicador dice «sin datos»:</b> el mes todavía no tiene intervenciones o OT procesadas; se completa al cargar las OT.</li>
+  <li><b>El número de la última OT no coincide:</b> Sede y Mina tienen numeración separada; la OT «Varios» se muestra aparte.</li>
+  <li><b>Hice un cambio de versión y no se ve:</b> recargar con Ctrl+F5.</li>
+  <li><b>Una OT aparece repetida:</b> usar «Quitar duplicadas» en el Tablero de cargas.</li></ul>`}
+];
+function fvAyudaVer(i){
+  const body = document.getElementById('fvAyudaBody'), tit = document.getElementById('fvAyudaTit'); if(!body) return;
+  const css = 'font-size:13.5px;line-height:1.55;color:var(--text);';
+  if(i==null){
+    tit.textContent = 'Ayuda · Manual de usuario';
+    body.innerHTML = `<div style="font-size:12px;color:var(--text3);margin-bottom:10px;">Índice de temas. Tocá uno para leerlo.</div>` +
+      FV_AYUDA.map((x,k)=>`<div onclick="fvAyudaVer(${k})" style="display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:11px 12px;margin-bottom:7px;cursor:pointer;"><span style="font-weight:800;color:var(--red);min-width:22px;">${k+1}.</span><span style="font-size:14px;font-weight:600;flex:1;">${x.t}</span><span style="color:var(--text3);">›</span></div>`).join('');
+  } else {
+    const x = FV_AYUDA[i];
+    tit.textContent = (i+1)+'. '+x.t;
+    body.innerHTML = `<div style="${css}">${x.h}</div>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button onclick="fvAyudaVer()" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;">☰ Índice</button>
+        ${i>0?`<button onclick="fvAyudaVer(${i-1})" style="padding:9px 14px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;">‹</button>`:''}
+        ${i<FV_AYUDA.length-1?`<button onclick="fvAyudaVer(${i+1})" style="padding:9px 14px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;">›</button>`:''}
+      </div>`;
+  }
+  body.scrollTop = 0;
+}
+function openAyuda(){
+  const prev = document.getElementById('fvAyudaModal'); if(prev) prev.remove();
+  const m = document.createElement('div');
+  m.id = 'fvAyudaModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10050;display:flex;align-items:center;justify-content:center;padding:14px;';
+  m.onclick = e => { if(e.target===m) m.remove(); };
+  m.innerHTML = `<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;max-width:560px;width:100%;padding:16px;color:var(--text);max-height:92vh;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div id="fvAyudaTit" style="font-size:16px;font-weight:800;"></div>
+      <button onclick="document.getElementById('fvAyudaModal').remove()" style="background:none;border:none;color:var(--text3);font-size:24px;cursor:pointer;line-height:1;">✕</button>
+    </div>
+    <div id="fvAyudaBody" style="overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:10px;flex:1;min-height:0;"></div>
+  </div>`;
+  document.body.appendChild(m);
+  fvAyudaVer();
+}
+
 function openInformePM(){
   const prev = document.getElementById('informePMModal'); if(prev) prev.remove();
   const D = fvInformePMDatos();
