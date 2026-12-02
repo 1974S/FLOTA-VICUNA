@@ -1804,7 +1804,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v115';
+const APP_VERSION = 'v117';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -2436,14 +2436,14 @@ const FV_MATRIZ_PM = {"pm":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,2
 function fvMatrizPMHtml(){
   const M = FV_MATRIZ_PM, N = n => Number(n).toLocaleString('es-AR');
   const cw = 'min-width:30px;width:30px;', BD = 'border:1px solid #000;';
-  const head = (lbl, arr, fmt, fs) => `<tr><th style="position:sticky;left:0;z-index:2;background:#FF0000;color:#fff;text-align:center;padding:5px 6px;font-size:${fs}px;min-width:150px;max-width:150px;${BD}">${lbl}</th>${arr.map(v=>`<th style="${cw}background:#FF0000;color:#fff;font-size:${fs}px;padding:5px 2px;text-align:center;${BD}">${fmt(v)}</th>`).join('')}</tr>`;
+  const head = (lbl, arr, fmt, fs) => `<tr><th style="position:sticky;left:0;z-index:2;background:#FF0000;color:#fff;text-align:center;padding:5px 6px;font-size:${fs}px;width:170px;min-width:170px;max-width:170px;${BD}">${lbl}</th>${arr.map(v=>`<th style="${cw}background:#FF0000;color:#fff;font-size:${fs}px;padding:5px 2px;text-align:center;${BD}">${fmt(v)}</th>`).join('')}</tr>`;
   const cellR = 'background:#595959;color:#fff;', cellI = 'background:#FFD966;color:#000;';
   const rows = M.rows.map(r => {
-    const nm = `<td style="position:sticky;left:0;z-index:1;background:#fff;padding:5px 6px;font-size:10.5px;color:#000;min-width:150px;max-width:150px;${BD}">${r[0]}</td>`;
+    const nm = `<td style="position:sticky;left:0;z-index:1;background:#fff;padding:4px 6px;font-size:10px;line-height:1.2;color:#000;overflow-wrap:anywhere;word-break:break-word;vertical-align:middle;width:170px;min-width:170px;max-width:170px;${BD}">${r[0].replace(/\//g,'/<wbr>')}</td>`;
     if(r[1]){
       return `<tr>${nm}${r[1].split('').map(c=>`<td style="${cw}text-align:center;font-size:10.5px;font-weight:800;padding:4px 0;${BD}${c==='R'?cellR:(c==='I'?cellI:'')}">${c==='-'?'':c}</td>`).join('')}</tr>`;
     }
-    return `<tr>${nm}<td colspan="${M.pm.length}" style="background:#FF0000;padding:0;${BD}"><div style="position:sticky;left:150px;width:calc(100vw - 210px);max-width:520px;padding:5px 10px;font-size:10.5px;font-weight:800;color:#fff;text-align:center;white-space:normal;line-height:1.3;">${r[2]}</div></td></tr>`;
+    return `<tr>${nm}<td colspan="${M.pm.length}" style="background:#FF0000;padding:0;${BD}"><div style="position:sticky;left:170px;width:var(--tw,calc(100vw - 232px));max-width:560px;box-sizing:border-box;padding:5px 10px;font-size:10.5px;font-weight:800;color:#fff;text-align:center;white-space:normal;line-height:1.3;">${r[2]}</div></td></tr>`;
   }).join('');
   let logo = ''; try{ logo = `<img src="${FREDDY_LOGO}" alt="FREDDY" style="height:34px;display:block;">`; }catch(e){}
   return `<div style="margin-bottom:18px;">
@@ -2451,9 +2451,9 @@ function fvMatrizPMHtml(){
       <div style="padding:6px 10px;display:flex;align-items:center;border-right:1px solid #000;">${logo}</div>
       <div style="flex:1;background:#FF0000;color:#fff;font-weight:800;font-size:12.5px;text-align:center;padding:8px 6px;display:flex;align-items:center;justify-content:center;line-height:1.25;">PLAN DE MANTENIMIENTO DE FLOTA TOYOTA HILUX - CADENCIA 5.000 Km</div>
     </div>
-    <div data-notr style="overflow:auto;-webkit-overflow-scrolling:touch;max-height:68vh;border:1px solid #000;border-top:none;border-radius:0 0 10px 10px;background:#fff;">
-      <table style="border-collapse:collapse;">
-        <thead>${head('Número de PM', M.pm, v=>v, 12)}${head('INTERVALO DE SERVICIO (km)', M.km, v=>N(v), 8)}</thead>
+    <div data-notr class="fv-mx" style="overflow:auto;-webkit-overflow-scrolling:touch;max-height:68vh;border:1px solid #000;border-top:none;border-radius:0 0 10px 10px;background:#fff;">
+      <table style="border-collapse:collapse;table-layout:fixed;width:1370px;">
+        <thead>${head('Número de PM', M.pm, v=>v, 12)}${head('INTERVALO DE SERVICIO (X 100 km)', M.km, v=>v/100, 9)}</thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
@@ -2466,6 +2466,10 @@ function fvMatrizPMHtml(){
     <div style="font-size:13px;font-weight:800;color:var(--text);margin:20px 0 4px;letter-spacing:.04em;text-transform:uppercase;">Checklist del PM</div>
   </div>`;
 }
+function fvMatrizAjustar(){
+  document.querySelectorAll('.fv-mx').forEach(w => { const v = Math.max(150, w.clientWidth - 170 - 18); w.style.setProperty('--tw', v + 'px'); });
+}
+window.addEventListener('resize', () => { try{ fvMatrizAjustar(); }catch(e){} });
 function renderPlan(c) {
   if (!planData) {
     c.innerHTML = `<div class="empty"><div class="empty-icon">⏳</div><div class="empty-txt">Cargando plan...</div></div>`;
@@ -2523,6 +2527,7 @@ function renderPlan(c) {
 
   html += `</div>`;
   c.innerHTML = html;
+  try{ fvMatrizAjustar(); }catch(e){}
 }
 
 function setPlanSub(p) {
