@@ -1807,7 +1807,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v124';
+const APP_VERSION = 'v125';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -5247,7 +5247,11 @@ function fvGaugeTemp(t, id){
   const resetPrev = window.fvBotonesReset;
   window.fvBotonesReset = function(){ try{ localStorage.removeItem(KEYP); }catch(e){} colocar(); if(typeof resetPrev==='function') resetPrev(); };
   function pintar(soloTemp){
+    const vis=(typeof curTab!=='undefined' && curTab==='turnos') ? '' : 'none';
+    IDS.forEach(function(d){ const e=document.getElementById(d[0]); if(e && e.style.display!==vis) e.style.display=vis; });
     const h=document.getElementById('fvgHora'), f=document.getElementById('fvgFecha'), t=document.getElementById('fvgTemp');
+    if(vis==='' && window._fvGaugeHid){ window._fvGaugeHid=false; colocar(); }
+    if(vis==='none') window._fvGaugeHid=true;
     if(!soloTemp){ if(h){ h.innerHTML=fvGaugeHora(null,'G'); h.title=fvFechaHoraTxt(null,true); } if(f) f.innerHTML=fvGaugeFecha(null,'G'); }
     if(t){ t.innerHTML=fvGaugeTemp(temp,'G'); t.title='Temperatura actual en San Juan'+(temp!=null?': '+Math.round(temp)+' °C':''); }
   }
