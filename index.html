@@ -190,6 +190,7 @@ body {
 .cmd-row.cmd-solo { display:inline-flex; padding:14px 14px 12px; }
 .cmd-row.cmd-solo .cmd-btn { width:96px; }
 .cmd-row.cmd-5 .cmd-btn { width:20%; }
+.cmd-row.cmd-n .cmd-btn { width:calc(100% / var(--n)); }
 .cmd-btn { all:unset; box-sizing:border-box; width:25%; display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer; color:#d5dae3; text-align:center; -webkit-tap-highlight-color:transparent; }
 .cmd-btn .sw-led { width:8px; height:8px; border-radius:50%; background:#37e06b; box-shadow:0 0 7px #37e06b, inset 0 -1px 1px rgba(0,0,0,.4); transition:box-shadow .15s, background .15s; }
 .cmd-btn .sw-base { width:40px; height:46px; border-radius:7px; display:flex; align-items:center; justify-content:center;
@@ -5399,7 +5400,6 @@ function renderDashboard(c) {
     if (MOSTRAR_VALORES) html += `<button onclick="document.getElementById('inputEstadoPago').click()" class="cmd-btn" title="Cargar Estado de Pago (Excel)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Estado de pago</span></button>
     <input type="file" id="inputEstadoPago" accept=".xlsx,.xls" style="display:none;" onchange="importarEstadoPago(this.files[0])">`;
     html += `
-    <div class="cmd-row cmd-solo"><button onclick="document.getElementById('inputRosterRep').click()" class="cmd-btn" title="Cargar roster de reparaciones (Excel)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Roster reparac.</span></button></div>
     <input type="file" id="inputRosterRep" accept=".xlsx,.xls" style="display:none;" onchange="importarRosterReparaciones(this.files[0])">`;
   }
   html += `<div class="dash-kpis">
@@ -5820,13 +5820,22 @@ function renderDashboard(c) {
   html += kpiContratoHTML(window.__dash);
 
   html += `<div class="sec-hdr" style="margin:2px 0 12px;">Resumen de flota</div>`;
-  if (!soloLectura()) html += `<div class="cmd-row cmd-5" style="margin-bottom:14px;">
+  if (!soloLectura()) {
+    const _kb = window.__kpiBtn;
+    const _esAdm = (typeof esAdmin==='function' && esAdmin());
+    const _sw = '<span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span>';
+    const _extra = (_kb ? `<button onclick="generarInformeKPIWord('${_kb.mes}')" class="cmd-btn" title="Informe mensual de KPI — ${_kb.nombre} (Word)">${_sw}<span class="sw-lbl">Informe KPI ${_kb.nombre}</span></button>` : '')
+      + (_esAdm ? `<button onclick="document.getElementById('inputRosterRep').click()" class="cmd-btn" title="Cargar roster de reparaciones (Excel)">${_sw}<span class="sw-lbl">Roster reparac.</span></button>` : '');
+    const _n = 5 + (_kb?1:0) + (_esAdm?1:0);
+    html += `<div class="cmd-row cmd-n" style="--n:${_n};margin-bottom:14px;">
     <button onclick="openInformeEjecutivo()" class="cmd-btn cmd-main" title="Informe ejecutivo"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe ejecutivo</span></button>
     <button onclick="openInformeCompleto()" class="cmd-btn" title="Informe de indicadores"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Indicadores</span></button>
     <button onclick="generarPlanillaKPI()" class="cmd-btn" title="Planilla KPI (Excel)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Planilla KPI</span></button>
     <button onclick="abrirSelectorInternos('sede')" class="cmd-btn" title="Internos intervenidos en Sede (Excel, desde inicio del contrato)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Internos Sede</span></button>
     <button onclick="abrirSelectorInternos('mina')" class="cmd-btn" title="Internos intervenidos en Mina (Excel, desde inicio del contrato)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Internos Mina</span></button>
+    ${_extra}
   </div>`;
+  }
 
   // Fila: Estado de turnos + Tipos de PM
   html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">`;
@@ -6775,6 +6784,7 @@ function kpiContratoHTML(D){
   }
   if (!kpiMesSel || !meses.some(m => m.key === kpiMesSel)) kpiMesSel = meses[meses.length-1].key;
   const M = meses.find(m => m.key === kpiMesSel);
+  window.__kpiBtn = { mes: kpiMesSel, nombre: M.nombre };   // lo usa el botón "Informe KPI" del tablero de Resumen de flota
   const filas = kpiContratoMes(D, M);
 
   h += `<select onchange="setKpiMes(this.value)" style="width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-size:14px;margin-bottom:10px;">${
@@ -6827,8 +6837,7 @@ function kpiContratoHTML(D){
     </tr>`;
   });
   h += `</tbody></table></div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:10px;">Verde = cumple la meta · rojo = no cumple · amarillo = mes en curso · gris = sin datos. * Mes en curso (hasta hoy) / MTTR estimado.</div>
-    ${soloLectura() ? '' : `<div class="cmd-row cmd-solo"><button onclick="generarInformeKPIWord('${kpiMesSel}')" class="cmd-btn cmd-main" title="Informe mensual de KPI — ${M.nombre} (Word)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe KPI ${M.nombre}</span></button></div>`}`;
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px;">Verde = cumple la meta · rojo = no cumple · amarillo = mes en curso · gris = sin datos. * Mes en curso (hasta hoy) / MTTR estimado.</div>`;
   return h;
 }
 
