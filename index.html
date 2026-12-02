@@ -1548,7 +1548,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v96';
+const APP_VERSION = 'v97';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -3134,6 +3134,41 @@ function otFechaISO(f){ // "07/07/26" o "07/07/2026" -> "2026-07-07"
   return `${anio}-${m[2]}-${m[1]}`;
 }
 
+/* ---------- Búsqueda de patente de respaldo ---------- */
+const OT_PAT_RE = /^(?:[A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3})$/;   // AB123CD (actual) o ABC123 (anterior)
+function otNormPat(x){ return String(x||'').replace(/[\s.\-_]+/g,'').toUpperCase(); }
+function otBuscarPatente(txt){
+  const T = String(txt||'').toUpperCase();
+  // cabecera = hasta el listado de repuestos (evita tomar códigos de artículos)
+  const iArt = T.search(/ART[IÍ]CULO\s+DESCRIP/);
+  const cab = iArt>0 ? T.slice(0,iArt) : T.slice(0,1500);
+  let m;
+  // 1) etiqueta "Patente" / "Dominio" seguida del valor (aunque esté en otra línea o con espacios/guiones)
+  const re = /(?:PATENTE|DOMINIO)\s*[:\-]?\s*([A-Z0-9][A-Z0-9 .\-]{3,11}?)\s*(?:\n|A[ÑN]O\b|MODELO\b|KM\b|VIN\b|COLOR\b|MARCA\b|$)/g;
+  while((m = re.exec(cab))){
+    const c = otNormPat(m[1]);
+    if(OT_PAT_RE.test(c) || flotaBuscar(c)) return {patente:c, via:'etiqueta'};
+  }
+  // 2) cualquier patente con formato argentino en la cabecera
+  const cands = [];
+  const re2 = /\b([A-Z]{2}\s?\d{3}\s?[A-Z]{2})\b|\b([A-Z]{3}\s?\d{3})\b/g;
+  while((m = re2.exec(cab))){ const c = otNormPat(m[1]||m[2]); if(OT_PAT_RE.test(c)) cands.push(c); }
+  const enFlota = cands.find(c=>flotaBuscar(c));
+  if(enFlota) return {patente:enFlota, via:'flota'};
+  // 3) por interno (VL123) si la OT trae el interno en vez de la patente
+  const mi = /\b(VL)\s?-?(\d{3})\b/.exec(cab);
+  if(mi){ const u = FLOTA_VICUNA.find(x=>x.interno===('VL'+mi[2])); if(u) return {patente:u.patente, via:'interno'}; }
+  if(cands.length) return {patente:cands[0], via:'formato'};
+  return null;
+}
+// Fragmento de la cabecera para poder ver por qué no se detectó la patente
+function otDiagnosticoCabecera(txt){
+  const l = String(txt||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const i = l.findIndex(x=>/patente|dominio/i.test(x));
+  const ini = i>=0 ? Math.max(0,i-1) : 0;
+  return l.slice(ini, ini+4).join(' ⏎ ').slice(0,220);
+}
+
 /* ---------- Parser (portado del Python validado) ---------- */
 function otParseText(txt, archivo){
   const lines = txt.split('\n').map(l=>l.trim());
@@ -3162,6 +3197,11 @@ function otParseText(txt, archivo){
     if(l.indexOf('Asesor de Servicio')>-1) d.asesor=l.split('Asesor de Servicio').pop().trim();
     if(l.indexOf('VIN')===0){ m=/Sector\s+(\w+)/.exec(l); d.sector=m?m[1]:null; }
   });
+
+  // Respaldo si la línea "Patente ... Año ..." no se leyó tal cual (patente con espacios/guiones,
+  // valor en otra línea, "Ano" sin tilde, etc.)
+  if(!d.patente){ const r = otBuscarPatente(txt); if(r){ d.patente = r.patente; d.patente_via = r.via; } }
+  if(!d.patente){ d.diag = otDiagnosticoCabecera(txt); }
 
   d.tipo = txt.indexOf('SERVICIO DE PM')>-1 ? 'PM'
          : txt.indexOf('REPARACIONES VARIAS')>-1 ? 'Correctivo'
@@ -3227,12 +3267,17 @@ async function otReadPdf(file){
     const page = await pdf.getPage(p);
     const tc = await page.getTextContent();
     // reconstruir líneas por posición Y (PDF.js entrega items sueltos)
-    const items = tc.items.map(it=>({str:it.str, x:it.transform[4], y:Math.round(it.transform[5])}));
-    const rows={};
-    items.forEach(it=>{ (rows[it.y]=rows[it.y]||[]).push(it); });
-    const ys = Object.keys(rows).map(Number).sort((a,b)=>b-a);
-    ys.forEach(y=>{
-      const line = rows[y].sort((a,b)=>a.x-b.x).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
+    const items = tc.items.filter(it=>it.str && it.str.trim()).map(it=>({str:it.str, x:it.transform[4], y:it.transform[5]}));
+    // agrupar por línea con tolerancia vertical (textos de la misma fila pueden diferir 1-3 unidades en Y
+    // y antes quedaban partidos en líneas distintas, separando "Patente" de su valor)
+    items.sort((a,b)=>b.y-a.y || a.x-b.x);
+    const grupos=[];
+    items.forEach(it=>{
+      const g = grupos.length ? grupos[grupos.length-1] : null;
+      if(g && Math.abs(g.y - it.y) <= 3) g.items.push(it); else grupos.push({y:it.y, items:[it]});
+    });
+    grupos.forEach(g=>{
+      const line = g.items.sort((a,b)=>a.x-b.x).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
       if(line) full += line+'\n';
     });
   }
@@ -4231,7 +4276,7 @@ function otRenderPreview(){
       return;
     }
     if(!o.patente){
-      html += `<div style="background:#FF3B3010;border:1px solid #FF3B3040;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;color:#FF3B30;">⚠️ ${o.archivo}: sin patente detectada</div>`;
+      html += `<div style="background:#FF3B3010;border:1px solid #FF3B3040;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;color:#FF3B30;">⚠️ ${o.archivo}: sin patente detectada${o.diag?`<div style="font-size:10px;color:var(--text3);margin-top:4px;word-break:break-word;">Leído: ${String(o.diag).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</div>`:''}</div>`;
       return;
     }
     const nrep=(o.repuestos||[]).length, ntr=(o.trabajos||[]).length;
@@ -5320,6 +5365,21 @@ function renderDashboard(c) {
     }));
     return { sede, mina, sin, total: sede+mina };
   }
+  // Última OT cargada de cada lugar: la de fecha más reciente (si empatan, la de número más alto)
+  function ultimaOTLugar(lugar){
+    let mejor=null;
+    Object.values(otData||{}).forEach(arr=>(arr||[]).forEach(o=>{
+      if(o.tipo==='Venta' || !o.nro || clasificarLugarOT(o)!==lugar) return;
+      const f=o.fecha_iso||'', n=parseInt(o.nro,10)||0;
+      if(!mejor || f>mejor.f || (f===mejor.f && n>mejor.n)) mejor={o,f,n};
+    }));
+    return mejor ? mejor.o : null;
+  }
+  const bloqueUltimaOT = (titulo, color, o) => `<div style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+      <div style="font-size:11px;color:var(--text3);"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${color};margin-right:5px;"></span>${titulo}</div>
+      ${o ? `<div style="font-size:22px;font-weight:800;color:var(--text);line-height:1.25;">N° ${o.nro}</div>
+      <div style="font-size:11px;color:var(--text2);">${otFechaMostrar(o)}${o.patente?' · '+o.patente:''}</div>` : `<div style="font-size:13px;color:var(--text2);margin-top:4px;">Sin OT cargadas</div>`}
+    </div>`;
   const pctLugar = (n,t) => t>0 ? Math.round(n/t*1000)/10 : null;
   const fmtPct = p => p===null ? '—' : p.toLocaleString('es-AR',{maximumFractionDigits:1})+'%';
   // Barra azul (Sede) / naranja (Mina) con el porcentaje escrito adentro de cada tramo.
@@ -5335,6 +5395,8 @@ function renderDashboard(c) {
 
   html += `<div class="sec-hdr" style="margin:18px 0 12px;">Intervenciones: Sede vs Mina</div>`;
   html += `<div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px;">
+    <div style="font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.04em;margin-bottom:8px;">ÚLTIMA OT CARGADA</div>
+    <div style="display:flex;gap:10px;margin-bottom:16px;">${bloqueUltimaOT('Sede','#0A6EBD',ultimaOTLugar('sede'))}${bloqueUltimaOT('Mina','#FF9500',ultimaOTLugar('mina'))}</div>
     <div style="font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.04em;margin-bottom:10px;">ÓRDENES DE TRABAJO — ${nombreMesDisp}</div>
     ${lugActual.total>0 ? `
     <div style="margin-bottom:12px;">${barraLugar(pSedeAct,pMinaAct)}</div>
