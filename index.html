@@ -3141,9 +3141,12 @@ function otPatenteMostrar(pat){ const p=String(pat||'').toUpperCase(); return OT
 
 
 /* ---------- Listado de internos intervenidos en mina desde el inicio del contrato (Excel) ---------- */
-function exportarInternosLugar(lugar, mes){
+function exportarInternosLugar(lugar, mes, formato){
+  formato = formato || 'xlsx';
   const esSede = lugar==='sede', nombreLugar = esSede ? 'sede' : 'mina';
-  if (typeof XLSX === 'undefined') { alert('No se pudo cargar la librería de Excel. Revisá la conexión y probá de nuevo.'); return; }
+  if (formato==='xlsx' && typeof XLSX === 'undefined') { alert('No se pudo cargar la librería de Excel. Revisá la conexión y probá de nuevo.'); return; }
+  if (formato==='pdf' && !(window.jspdf && window.jspdf.jsPDF)) { alert('La librería de PDF todavía se está cargando. Probá de nuevo en unos segundos.'); return; }
+  if (formato==='docx' && !window.docx) { alert('La librería de Word todavía se está cargando. Probá de nuevo en unos segundos.'); return; }
   const desde = (typeof CONTRATO_INICIO!=='undefined' ? CONTRATO_INICIO : '2026-07') + '-01';
   const norm = x => String(x||'').replace(/[\s.\-]+/g,'').toUpperCase();
   const unidad = x => { const k = norm(x); return FLOTA_VICUNA.find(u => u.patente===k || u.previa===k || (u.interno && u.interno.toUpperCase()===k)) || null; };
@@ -3173,6 +3176,12 @@ function exportarInternosLugar(lugar, mes){
   const filas = Object.values(mapa).sort((a,b)=> (a.interno||'ZZZ').localeCompare(b.interno||'ZZZ', 'es', {numeric:true}) || a.patente.localeCompare(b.patente));
   if (!filas.length) { alert('No hay intervenciones de '+nombreLugar+' cargadas '+(mes?'en el mes elegido.':'desde el inicio del contrato.')); return; }
   const f = d => d.split('-').reverse().join('/');
+  const _mn = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const _hoy = new Date(); const _hoyTxt = String(_hoy.getDate()).padStart(2,'0')+'/'+String(_hoy.getMonth()+1).padStart(2,'0')+'/'+_hoy.getFullYear();
+  const periodoTxt = mes ? (_mn[parseInt(mes.slice(5,7),10)-1]+' de '+mes.slice(0,4)) : ('Desde el inicio del contrato ('+f(desde)+') hasta el '+_hoyTxt);
+  const ctx = { esSede, nombreLugar, mes, desde, filas, detalle, f, periodoTxt, hoyTxt:_hoyTxt };
+  if (formato==='pdf') { internosInformePDF(ctx); return; }
+  if (formato==='docx') { internosInformeWord(ctx); return; }
   const wb = XLSX.utils.book_new();
   const h1 = [['Interno','Patente','Vehículo','Área','Cant. OT','Cant. roster','Total intervenciones','Primera intervención','Última intervención']];
   const ws1 = XLSX.utils.aoa_to_sheet(h1.concat(filas.map(m=>[m.interno||'(sin interno)', m.patente, m.vehiculo, m.area, m.ot, m.roster, m.ot+m.roster, f(m.primera), f(m.ultima)])));
@@ -3185,6 +3194,97 @@ function exportarInternosLugar(lugar, mes){
   XLSX.writeFile(wb, 'Internos_intervenidos_'+nombreLugar+(mes ? '_'+mes : '_desde_'+desde.slice(0,7))+'.xlsx');
 }
 
+
+
+/* ---------- Informe de internos intervenidos: PDF y Word (formato Freddy) ---------- */
+function internosFilasInforme(ctx){
+  const { esSede, filas, f } = ctx;
+  const head = esSede ? ['Interno','Patente','Vehículo','Cant. OT','Primera','Última'] : ['Interno','Patente','Vehículo','Cant. OT','Cant. roster','Total','Primera','Última'];
+  const body = filas.map(m => esSede
+    ? [m.interno||'(sin interno)', m.patente, m.vehiculo, String(m.ot), f(m.primera), f(m.ultima)]
+    : [m.interno||'(sin interno)', m.patente, m.vehiculo, String(m.ot), String(m.roster), String(m.ot+m.roster), f(m.primera), f(m.ultima)]);
+  return { head, body };
+}
+function internosDatosTabla(ctx){
+  const L = ctx.esSede ? 'Sede (taller San Juan)' : 'Mina';
+  return [
+    ['Actividad','Registro de intervenciones de mantenimiento sobre la flota liviana'],
+    ['Alcance','Unidades intervenidas en '+L+' — '+(ctx.esSede?'órdenes de trabajo (OT) de Sede':'órdenes de trabajo (OT) de Mina y reparaciones/chequeos de los rosters')],
+    ['Cliente','Vicuña Argentina S.A. — Contrato VIC-ARG-CON-0146'],
+    ['Período cubierto', ctx.periodoTxt],
+    ['Unidades intervenidas', String(ctx.filas.length)],
+    ['Elaborado por','Eduardo Schvartz — Responsable Área Operaciones y Capacitación'],
+    ['Fecha del Informe', ctx.hoyTxt]
+  ];
+}
+function internosInformePDF(ctx){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const W = 210, M = 14;
+  const L = ctx.esSede ? 'Sede' : 'Mina';
+  // Rótulo
+  doc.setDrawColor(60,60,60); doc.setLineWidth(0.3); doc.rect(M, 12, 78, 33);
+  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(20,20,20); doc.text('FREDDY EL TALLER S.R.L.', M+3, 18);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('Área Operaciones y Capacitación', M+3, 22.5);
+  try{ doc.addImage(FREDDY_LOGO, 'PNG', M+3, 24.5, 30, 12.4); }catch(e){}
+  doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.text('Contrato Vicuña — Intervenciones en '+L, M+3, 41.5);
+  doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text('INFORME DE INTERVENCIONES', W/2, 55, {align:'center'});
+  doc.setFontSize(10.5); doc.text('Unidades intervenidas en '+L+' — Proyecto Vicuña', W/2, 61, {align:'center'});
+  doc.setFont('helvetica','italic'); doc.setFontSize(9.5); doc.setTextColor(70,70,70); doc.text(ctx.periodoTxt, W/2, 66, {align:'center'});
+  doc.autoTable({ startY:71, body:internosDatosTabla(ctx), margin:{left:M,right:M}, theme:'grid',
+    styles:{font:'helvetica', fontSize:9, cellPadding:1.6, textColor:[20,20,20], lineColor:[150,150,150], lineWidth:0.2},
+    columnStyles:{0:{cellWidth:42, fillColor:[217,217,217], fontStyle:'bold'}, 1:{cellWidth:'auto'}} });
+  let y = doc.lastAutoTable.finalY + 8;
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(20,20,20); doc.text('1. OBJETIVO', M, y); y += 5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+  const obj = doc.splitTextToSize('Dejar registrado qué unidades de la flota fueron intervenidas en '+L+' durante el período indicado, con su interno, patente y cantidad de intervenciones.', W-2*M);
+  doc.text(obj, M, y); y += obj.length*4.6 + 5;
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('2. UNIDADES INTERVENIDAS EN '+L.toUpperCase(), M, y); y += 3;
+  const t = internosFilasInforme(ctx);
+  doc.autoTable({ startY:y, head:[t.head], body:t.body, margin:{left:M,right:M}, theme:'grid',
+    styles:{font:'helvetica', fontSize:8.5, cellPadding:1.6, textColor:[20,20,20], lineColor:[190,190,190], lineWidth:0.2, overflow:'linebreak'},
+    headStyles:{fillColor:[192,0,0], textColor:[255,255,255], fontStyle:'bold'} });
+  const n = doc.getNumberOfPages();
+  for (let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(120,120,120); doc.text('Página '+i+' de '+n, W-M, 290, {align:'right'}); }
+  doc.save('Informe_intervenciones_'+ctx.nombreLugar+(ctx.mes?'_'+ctx.mes:'_desde_'+ctx.desde.slice(0,7))+'.pdf');
+}
+function internosInformeWord(ctx){
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, ShadingType, ImageRun, BorderStyle } = window.docx;
+  const L = ctx.esSede ? 'Sede' : 'Mina';
+  const txt = (t, o={}) => new TextRun({ text:String(t), bold:o.bold, italics:o.it, size:o.size||20, color:o.color, font:'Arial' });
+  const par = (t, o={}) => new Paragraph({ children:[txt(t,o)], alignment:o.align, spacing:{after:o.after!==undefined?o.after:80, before:o.before||0}, keepNext:o.keepNext });
+  const cell = (t, w, o={}) => new TableCell({ width:{size:w, type:WidthType.DXA}, shading:o.fill?{fill:o.fill, type:ShadingType.CLEAR, color:'auto'}:undefined,
+    margins:{top:40,bottom:40,left:80,right:80}, children:[ new Paragraph({ children:[txt(t,{bold:o.bold, color:o.color, size:o.size||18})], alignment:o.align }) ] });
+  const children = [];
+  // Rótulo
+  const bordeNeg = { style:BorderStyle.SINGLE, size:8, color:'000000' };
+  let logo = null;
+  try { const b64 = FREDDY_LOGO.split(',')[1]; logo = new Paragraph({ children:[ new ImageRun({ data:Uint8Array.from(atob(b64), c=>c.charCodeAt(0)), transformation:{width:120, height:50}, type:'png' }) ] }); } catch(e){}
+  children.push(new Table({ width:{size:3500,type:WidthType.DXA}, columnWidths:[3500], rows:[ new TableRow({ children:[ new TableCell({ width:{size:3500,type:WidthType.DXA},
+    borders:{top:bordeNeg,bottom:bordeNeg,left:bordeNeg,right:bordeNeg}, margins:{top:60,bottom:60,left:100,right:100},
+    children:[ par('FREDDY EL TALLER S.R.L.',{bold:true,size:18,after:0}), par('Área Operaciones y Capacitación',{size:16,after:0}), ...(logo?[logo]:[]), par('Contrato Vicuña — Intervenciones en '+L,{it:true,size:15,after:0}) ] }) ] }) ] }));
+  children.push(par('',{after:60}));
+  children.push(par('INFORME DE INTERVENCIONES',{bold:true,size:30,align:AlignmentType.CENTER,after:40}));
+  children.push(par('Unidades intervenidas en '+L+' — Proyecto Vicuña',{bold:true,size:22,align:AlignmentType.CENTER,after:40}));
+  children.push(par(ctx.periodoTxt,{it:true,size:19,align:AlignmentType.CENTER,after:160}));
+  // Tabla de datos
+  const datos = internosDatosTabla(ctx);
+  children.push(new Table({ width:{size:9800,type:WidthType.DXA}, columnWidths:[2400,7400], rows: datos.map(r=> new TableRow({ children:[ cell(r[0],2400,{fill:'D9D9D9',bold:true}), cell(r[1],7400) ] })) }));
+  children.push(par('1. OBJETIVO',{bold:true,size:22,before:200,after:60,keepNext:true}));
+  children.push(par('Dejar registrado qué unidades de la flota fueron intervenidas en '+L+' durante el período indicado, con su interno, patente y cantidad de intervenciones.',{size:19}));
+  children.push(par('2. UNIDADES INTERVENIDAS EN '+L.toUpperCase(),{bold:true,size:22,before:200,after:60,keepNext:true}));
+  const t = internosFilasInforme(ctx);
+  const anchos = ctx.esSede ? [1300,1300,3700,1000,1250,1250] : [1100,1150,3000,800,1000,800,1000,950];
+  children.push(new Table({ width:{size:anchos.reduce((a,b)=>a+b,0),type:WidthType.DXA}, columnWidths:anchos, rows:[
+    new TableRow({ tableHeader:true, children: t.head.map((h,i)=> cell(h,anchos[i],{fill:'C00000',bold:true,color:'FFFFFF',size:17})) }),
+    ...t.body.map(r=> new TableRow({ cantSplit:true, children: r.map((v,i)=> cell(v,anchos[i],{size:17, align:(i===2?undefined:AlignmentType.CENTER)})) }))
+  ] }));
+  const doc = new Document({ sections:[{ properties:{ page:{ size:{width:11906,height:16838}, margin:{top:900,bottom:900,left:1050,right:1050} } }, children }] });
+  Packer.toBlob(doc).then(blob=>{
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url;
+    a.download = 'Informe_intervenciones_'+ctx.nombreLugar+(ctx.mes?'_'+ctx.mes:'_desde_'+ctx.desde.slice(0,7))+'.docx'; a.click(); URL.revokeObjectURL(url);
+  }).catch(e=>{ console.error(e); alert('No se pudo generar el Word: '+e.message); });
+}
 
 // Ventana para elegir el mes (o todos desde el inicio del contrato) antes de descargar el listado de internos
 function abrirSelectorInternos(lugar){
@@ -3203,9 +3303,11 @@ function abrirSelectorInternos(lugar){
     <div style="font-size:15px;font-weight:800;color:var(--text,#fff);margin-bottom:4px;">Internos intervenidos en ${lugar==='sede'?'Sede':'Mina'}</div>
     <div style="font-size:12px;color:var(--text3,#888);margin-bottom:12px;">Elegí el mes o todos los meses desde el inicio del contrato.</div>
     <select id="selInternosMes" style="width:100%;padding:10px;border-radius:10px;background:var(--bg,#000);color:var(--text,#fff);border:1px solid var(--border,#333);font-size:14px;margin-bottom:14px;">${opts}</select>
-    <div style="display:flex;gap:8px;">
-      <button onclick="document.getElementById('selInternosModal').remove()" style="flex:1;padding:10px;border-radius:10px;background:none;border:1px solid var(--border,#333);color:var(--text,#fff);font-weight:600;cursor:pointer;">Cancelar</button>
-      <button onclick="const m=document.getElementById('selInternosMes').value;document.getElementById('selInternosModal').remove();exportarInternosLugar('${lugar}',m)" style="flex:1;padding:10px;border-radius:10px;background:#C00000;border:none;color:#fff;font-weight:700;cursor:pointer;">Descargar Excel</button>
+    <div style="font-size:11px;color:var(--text3,#888);margin-bottom:6px;">Descargar como:</div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      ${[['xlsx','Excel'],['docx','Word'],['pdf','PDF']].map(x=>`<button onclick="const m=document.getElementById('selInternosMes').value;document.getElementById('selInternosModal').remove();exportarInternosLugar('${lugar}',m,'${x[0]}')" style="flex:1;padding:10px;border-radius:10px;background:#C00000;border:none;color:#fff;font-weight:700;cursor:pointer;">${x[1]}</button>`).join('')}
+    </div>
+    <button onclick="document.getElementById('selInternosModal').remove()" style="width:100%;padding:9px;border-radius:10px;background:none;border:1px solid var(--border,#333);color:var(--text,#fff);font-weight:600;cursor:pointer;">Cancelar</button>
     </div></div>`;
   document.body.appendChild(modal);
 }
