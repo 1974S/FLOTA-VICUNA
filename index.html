@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v130';
+const APP_VERSION = 'v131';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -3874,24 +3874,38 @@ function importarTurnosExcel(file){
     try {
       const wb = XLSX.read(e.target.result, { type:'array', cellDates:true });
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
+      // Se lee la hoja como matriz para poder ubicar la fila de encabezados y la columna L
+      const mat = XLSX.utils.sheet_to_json(ws, { header:1, defval:'' });
+      const normH = h => String(h||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+      let hi = mat.findIndex(row => (row||[]).some(c => normH(c) === 'dominio'));
+      if (hi < 0) hi = mat.findIndex(row => (row||[]).some(c => normH(c).indexOf('dominio') > -1));
+      if (hi < 0) hi = 0;
+      const enc = (mat[hi]||[]).map((c,i) => String(c||'').trim() || ('Columna ' + XLSX.utils.encode_col(i)));
+      const datos = mat.slice(hi+1);
+      const rows = datos.map(row => { const o = {}; enc.forEach((k,i) => { o[k] = (row||[])[i]; }); o.__fila = row||[]; return o; });
 
-      let creados = 0, actualizados = 0, omitidos = 0;
+      let creados = 0, actualizados = 0, omitidos = 0, yaCumplidos = 0;
       const erroresPatente = [];
       const porMes = {};  // cantidad de turnos importados por mes (AAAA-MM)
 
-      // Columna de la fecha del turno: acepta "Turno PM/revisión" y variantes como
-      // "Prox. Turno PM/revisión OCTUBRE" (se ignoran mayúsculas, tildes y espacios).
-      const normH = h => String(h||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-      const claves = rows.length ? Object.keys(rows[0]) : [];
+      const claves = enc;
       const colDominio = claves.find(k => normH(k) === 'dominio') || claves.find(k => normH(k).indexOf('dominio') > -1) || 'DOMINIO';
-      const colFecha = claves.find(k => normH(k) === 'turno pm/revision')
-                    || claves.find(k => /turno/.test(normH(k)) && /(pm|revision)/.test(normH(k)));
-      if (!colFecha) {
-        alert('No encontré la columna con la fecha del turno.\n\nBusco una columna que se llame "Turno PM/revisión" (o parecida, por ejemplo "Prox. Turno PM/revisión OCTUBRE").\n\nColumnas del archivo: ' + claves.join(' | '));
+      // Columna de la fecha del turno: la lista de turnos va en la COLUMNA L del Master.
+      // Si la columna L no trae fechas, se busca por encabezado ("Turno PM/revisión" o parecido; si hay varias, la última).
+      const fechasEn = i => datos.filter(row => { const f = xlsxFechaISO((row||[])[i]); const y = f ? parseInt(f.slice(0,4),10) : 0; return y >= 2024 && y <= 2035; }).length;
+      const COL_L = 11;
+      let idxFecha = -1;
+      if (fechasEn(COL_L) > 0) idxFecha = COL_L;
+      else {
+        const cand = enc.map((k,i)=>[k,i]).filter(([k]) => normH(k) === 'turno pm/revision' || (/turno/.test(normH(k)) && /(pm|revision)/.test(normH(k))));
+        if (cand.length) idxFecha = cand[cand.length-1][1];
+      }
+      if (idxFecha < 0) {
+        alert('No encontré la columna con la fecha del turno.\n\nLa busco en la columna L del Master de Camionetas (o en una columna llamada "Turno PM/revisión").\n\nColumnas del archivo: ' + claves.join(' | '));
         document.getElementById('inputTurnosExcel').value = '';
         return;
       }
+      const colFecha = 'columna ' + XLSX.utils.encode_col(idxFecha) + (enc[idxFecha] ? ' («' + enc[idxFecha] + '»)' : '');
 
       rows.forEach(r => {
         // La patente puede venir con espacios ("AG 287 TZ"): se normaliza a "AG287TZ"
@@ -3900,21 +3914,26 @@ function importarTurnosExcel(file){
         if (!domRaw || domRaw === 'TOTAL') return; // fila vacía o el renglón de totales
         const dom = flotaPatenteVigente(domRaw);
 
-        const fecha = xlsxFechaISO(r[colFecha]);
+        const fecha = xlsxFechaISO(r.__fila[idxFecha]);
         // Se descartan fechas vacías o absurdas (ej. 1900 cuando la celda está en blanco/0)
         const anioF = fecha ? parseInt(fecha.slice(0,4), 10) : 0;
         if (!fecha || anioF < 2024 || anioF > 2035) { omitidos++; erroresPatente.push(dom); return; }
         porMes[fecha.slice(0,7)] = (porMes[fecha.slice(0,7)] || 0) + 1;
 
         const flotaItem = flotaBuscar(dom);
-        const area  = (flotaItem && flotaItem.area) ? flotaItem.area : String(r['ÁREA'] || '').trim();
+        const area  = (flotaItem && flotaItem.area) ? flotaItem.area : String(r['ÁREA'] || '').trim().replace(/^-+$/,'');
         const vehiculo = flotaItem ? flotaItem.vehiculo : `${String(r['TIPO']||'').trim()} ${String(r['MODELO']||'').trim()}`.trim();
         const año = flotaItem ? flotaItem.año : (r['AÑO'] || '');
 
         // ¿Ya hay un turno pendiente (no cumplido) cargado para esta patente?
         // Si existe, lo actualizamos con la fecha nueva en vez de duplicarlo —
         // así el mismo importador sirve para actualizar mes a mes.
-        const existente = events.find(ev => ev.dom === dom && !ev.cumplido && !ev.origenOT);
+        // Para no borrar el historial, solo se actualiza un turno de Inspección mensual pendiente
+        // del MISMO mes; los turnos de meses anteriores quedan como están (cumplidos o vencidos).
+        const mesF = fecha.slice(0,7);
+        const yaHecho = events.find(ev => ev.dom === dom && ev.pm === 'INSP' && (ev.cumplido || ev.origenOT) && String(ev.fecha||'').slice(0,7) === mesF);
+        if (yaHecho) { yaCumplidos++; return; }
+        const existente = events.find(ev => ev.dom === dom && ev.pm === 'INSP' && !ev.cumplido && !ev.origenOT && String(ev.fecha||'').slice(0,7) === mesF);
 
         if (existente) {
           existente.fecha = fecha;
@@ -3956,7 +3975,9 @@ function importarTurnosExcel(file){
       let msg = `Importación de turnos completa.\n\nCreados: ${creados}\nActualizados: ${actualizados}`;
       const resMes = Object.keys(porMes).sort().map(k => { const [yy,mm] = k.split('-'); return `${MONTHS[parseInt(mm,10)-1]} ${yy}: ${porMes[k]}`; });
       if (resMes.length) msg += `\n\nTurnos por mes:\n` + resMes.join('\n');
-      if (omitidos) msg += `\n\nOmitidos (sin fecha válida en la columna "${colFecha}"): ${omitidos} — ${erroresPatente.join(', ')}`;
+      msg = msg.replace('Importación de turnos completa.', 'Importación de turnos completa.\nFechas tomadas de la ' + colFecha + '.');
+      if (yaCumplidos) msg += `\nYa cumplidos ese mes (no se tocaron): ${yaCumplidos}`;
+      if (omitidos) msg += `\n\nOmitidos (sin fecha válida en la ${colFecha}): ${omitidos} — ${erroresPatente.join(', ')}`;
       alert(msg);
     } catch(err) {
       console.error('Error importando turnos Excel:', err);
