@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v128';
+const APP_VERSION = 'v129';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -2226,6 +2226,7 @@ function renderTurnos(c) {
       ${MOSTRAR_VALORES ? `<button onclick="openRemitoModal()" class="cmd-btn" title="Generar remito"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Remito</span></button>` : ''}
       <button onclick="openInformeModal()" class="cmd-btn" title="Informe Excel"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe Excel</span></button>
       <button onclick="openTareasLargas()" class="cmd-btn" title="Unidades con tareas de cadencia mayor a 5.000 km"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Cadencia +5K</span></button>
+      <button onclick="openInspVencidas()" class="cmd-btn" title="Informe de inspecciones mensuales (vencidas y cumplidas)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Inspecciones</span></button>
       <button onclick="openEscaneosQR()" class="cmd-btn" title="Registro de escaneos de QR"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Escaneos QR<span class="qrBadge"></span></span></button>
       </div>
       ` : ''}
@@ -6485,6 +6486,226 @@ async function tareasLargasWord(){
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Informe_Tareas_Cadencia_' + D.hoy.split('/').reverse().join('-') + '.docx';
     document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }catch(e){ alert('Error al generar Word: ' + e.message); }
+}
+
+/* ---------- Informe de Inspecciones mensuales vencidas (botón "Inspecciones" del Tablero de cargas) ---------- */
+function fvInspVencidasDatos(mes){
+  // mes: 'AAAA-MM' para las cumplidas de ese mes; '' = todas. Por defecto, el mes en curso.
+  const d0 = new Date();
+  const hoyISO = d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0')+'-'+String(d0.getDate()).padStart(2,'0');
+  if(mes===undefined) mes = (window._fvInspMes!==undefined) ? window._fvInspMes : hoyISO.slice(0,7);
+  const hoy = String(d0.getDate()).padStart(2,'0')+'/'+String(d0.getMonth()+1).padStart(2,'0')+'/'+d0.getFullYear();
+  const evs = Array.isArray(events) ? events : [];
+  const unidad = dom => { const v = (typeof flotaBuscar==='function') ? flotaBuscar(dom) : null; return { v, pat: v ? v.patente : String(dom||'').toUpperCase() }; };
+  const mapa = {}, cumplidas = [], ultHecha = {};
+  evs.forEach(e => {
+    if(e.pm!=='INSP' || !e.fecha) return;
+    const { v, pat } = unidad(e.dom);
+    if(e.cumplido || e.origenOT){
+      if(!ultHecha[pat] || e.fecha > ultHecha[pat]) ultHecha[pat] = e.fecha;
+      if(!mes || e.fecha.startsWith(mes)) cumplidas.push({ patente:pat, interno:(v&&v.interno)||'', vehiculo:(v&&v.vehiculo)||e.vehiculo||'', area:e.area||(v&&v.area)||'', fecha:e.fecha, origen: e.origenOT ? 'Orden de trabajo' : 'Marcado como realizado', tec:e.tec||'' });
+      return;
+    }
+    if(e.fecha >= hoyISO) return;
+    const u = mapa[pat] = mapa[pat] || { patente:pat, interno:(v&&v.interno)||'', vehiculo:(v&&v.vehiculo)||e.vehiculo||'', area:e.area||(v&&v.area)||'', turnos:[], ultimaHecha:'' };
+    u.turnos.push(e.fecha);
+  });
+  const ms = 86400000, hoyD = new Date(hoyISO+'T12:00:00');
+  const filas = Object.values(mapa).map(u => {
+    u.turnos.sort(); u.desde = u.turnos[0]; u.ultimaHecha = ultHecha[u.patente] || '';
+    u.dias = Math.round((hoyD - new Date(u.desde+'T12:00:00')) / ms);
+    return u;
+  }).sort((a,b) => b.dias - a.dias || (a.interno||'ZZZ').localeCompare(b.interno||'ZZZ','es',{numeric:true}));
+  cumplidas.sort((a,b) => b.fecha.localeCompare(a.fecha) || (a.interno||'ZZZ').localeCompare(b.interno||'ZZZ','es',{numeric:true}));
+  const porArea = {};
+  filas.forEach(f => { const k = f.area || 'Sin área'; porArea[k] = porArea[k] || [0,0]; porArea[k][0]++; });
+  cumplidas.forEach(f => { const k = f.area || 'Sin área'; porArea[k] = porArea[k] || [0,0]; porArea[k][1]++; });
+  // Meses con inspecciones cumplidas (para el selector)
+  const meses = {}; evs.forEach(e => { if(e.pm==='INSP' && (e.cumplido||e.origenOT) && e.fecha) meses[e.fecha.slice(0,7)] = 1; }); meses[hoyISO.slice(0,7)] = 1;
+  const MN = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const mesTxt = m => m ? MN[parseInt(m.slice(5,7),10)-1]+' '+m.slice(0,4) : 'Todos los meses';
+  return { filas, cumplidas, hoy, hoyISO, mes, mesTxt: mesTxt(mes), mesesDisp: Object.keys(meses).sort().reverse().map(m=>[m, mesTxt(m)]),
+           total: FLOTA_VICUNA.length, turnosVencidos: filas.reduce((s,f)=>s+f.turnos.length,0),
+           porArea: Object.entries(porArea).sort((a,b)=>(b[1][0]+b[1][1])-(a[1][0]+a[1][1])).map(([a,n])=>[a,n[0],n[1]]) };
+}
+function openInspVencidas(){
+  const prev = document.getElementById('inspVencModal'); if(prev) prev.remove();
+  const D = fvInspVencidasDatos();
+  const col = d => d > 30 ? '#FF453A' : (d > 7 ? '#FF9500' : '#FFD60A');
+  const cab = (p, inter) => `<span style="font-size:15px;font-weight:800;color:var(--text);">${fvEsc(p)}${inter?` <span style="font-size:11.5px;color:var(--red);font-weight:700;">${fvEsc(inter)}</span>`:''}</span>`;
+  const sub = f => `<div style="font-size:12px;color:var(--text2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${fvEsc(f.vehiculo)}${f.area?' · '+fvEsc(f.area):''}</div>`;
+  const filaV = f => `
+    <div onclick="document.getElementById('inspVencModal').remove();otHistorial('${f.patente}')" style="background:var(--bg);border:1px solid var(--border);border-left:4px solid ${col(f.dias)};border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">${cab(f.patente,f.interno)}
+        <span style="font-size:13px;font-weight:800;color:${col(f.dias)};white-space:nowrap;">Vencida hace ${f.dias} día${f.dias!==1?'s':''}</span></div>
+      ${sub(f)}
+      <div style="font-size:12px;color:var(--text3);margin-top:3px;">Turno: ${fvFechaLinda(f.desde)}${f.turnos.length>1?` · ${f.turnos.length} turnos vencidos`:''} · Última realizada: ${f.ultimaHecha?fvFechaLinda(f.ultimaHecha):'sin registro'}</div>
+    </div>`;
+  const filaC = f => `
+    <div onclick="document.getElementById('inspVencModal').remove();otHistorial('${f.patente}')" style="background:var(--bg);border:1px solid var(--border);border-left:4px solid #34C759;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">${cab(f.patente,f.interno)}
+        <span style="font-size:13px;font-weight:800;color:#34C759;white-space:nowrap;">Cumplida ${fvFechaLinda(f.fecha)}</span></div>
+      ${sub(f)}
+      <div style="font-size:12px;color:var(--text3);margin-top:3px;">${f.origen}${f.tec?' · '+fvEsc(f.tec):''}</div>
+    </div>`;
+  const tit = c => `font-size:12px;font-weight:800;letter-spacing:.05em;color:${c};margin:14px 0 8px;text-transform:uppercase;`;
+  const puedeSacar = !soloLectura();
+  const m = document.createElement('div');
+  m.id = 'inspVencModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10050;display:flex;align-items:center;justify-content:center;padding:14px;';
+  m.onclick = e => { if(e.target===m) m.remove(); };
+  const kpi = (n, l, c) => `<div style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px;text-align:center;"><div style="font-size:22px;font-weight:800;color:${c};">${n}</div><div style="font-size:11px;color:var(--text3);">${l}</div></div>`;
+  const btn = (fn, txt, prim) => `<button onclick="${fn}" style="flex:1;padding:12px 8px;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;background:${prim?'var(--red)':'var(--card)'};border:1px solid ${prim?'var(--red)':'var(--border)'};color:${prim?'#fff':'var(--text)'};">${txt}</button>`;
+  const opts = `<option value=""${D.mes===''?' selected':''}>Todos los meses</option>` + D.mesesDisp.map(([v,t])=>`<option value="${v}"${v===D.mes?' selected':''}>${t}</option>`).join('');
+  m.innerHTML = `
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:16px;max-width:560px;width:100%;padding:16px;color:var(--text);max-height:92vh;display:flex;flex-direction:column;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:16px;font-weight:800;">Inspecciones mensuales · ${D.hoy}</div>
+        <button onclick="document.getElementById('inspVencModal').remove()" style="background:none;border:none;color:var(--text3);font-size:24px;cursor:pointer;line-height:1;">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--text2);">Cumplidas de:
+        <select onchange="window._fvInspMes=this.value;openInspVencidas()" style="flex:1;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;">${opts}</select></div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        ${kpi(D.filas.length,'Unidades vencidas','#FF453A')}${kpi(D.cumplidas.length,'Cumplidas · '+D.mesTxt,'#34C759')}${kpi((D.total?Math.round(D.filas.length*100/D.total):0)+'%','Flota con vencidas','var(--text)')}
+      </div>
+      <div style="overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:4px;flex:1;min-height:0;">
+        <div style="${tit('#FF6B6B')}">Vencidas (pendientes a hoy): ${D.filas.length}</div>
+        ${D.filas.length ? D.filas.map(filaV).join('') : `<div style="font-size:13px;color:var(--text3);padding:6px 2px;">No hay inspecciones mensuales vencidas. ✅</div>`}
+        <div style="${tit('#34C759')}">Cumplidas · ${D.mesTxt}: ${D.cumplidas.length}</div>
+        ${D.cumplidas.length ? D.cumplidas.map(filaC).join('') : `<div style="font-size:13px;color:var(--text3);padding:6px 2px;">No hay inspecciones cumplidas en este período.</div>`}
+        <div style="font-size:11px;color:var(--text3);margin:10px 2px 4px;line-height:1.4;">Vencidas: turnos de «Inspección mensual» con fecha anterior a hoy, no realizados (de cualquier mes). Amarillo hasta 7 días · Naranja 8 a 30 · Rojo más de 30. Cumplidas: turnos de inspección mensual cerrados (por OT o marcados como realizados) en el mes elegido.</div>
+      </div>
+      ${(puedeSacar && (D.filas.length || D.cumplidas.length)) ? `<div style="display:flex;gap:8px;margin-top:12px;">${btn('inspVencidasWord()','📘 Word',true)}${btn('inspVencidasPdf()','📕 PDF')}${btn('inspVencidasExcel()','📗 Excel')}</div>` : ''}
+    </div>`;
+  document.body.appendChild(m);
+}
+function inspVencidasPdf(){
+  if(!window.jspdf){ alert('La librería de PDF todavía se está cargando. Probá de nuevo en unos segundos.'); return; }
+  const D = fvInspVencidasDatos();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const W = 210, M = 14;
+  doc.setDrawColor(60,60,60); doc.setLineWidth(0.3); doc.rect(M, 12, 78, 33);
+  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(20,20,20); doc.text('FREDDY EL TALLER S.R.L.', M+3, 18);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('Área Operaciones y Capacitación', M+3, 22.5);
+  try{ doc.addImage(FREDDY_LOGO, 'PNG', M+3, 24.5, 30, 12.4); }catch(e){}
+  doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.text('Flota Vicuña — Inspecciones mensuales', M+3, 41.5);
+  doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text('INFORME DE INSPECCIONES MENSUALES', W/2, 55, {align:'center'});
+  doc.setFontSize(10.5); doc.text('Inspecciones vencidas y cumplidas', W/2, 61, {align:'center'});
+  doc.setFont('helvetica','italic'); doc.setFontSize(9.5); doc.setTextColor(70,70,70); doc.text('Proyecto Vicuña · ' + D.hoy, W/2, 66, {align:'center'});
+  let y = 74;
+  const st = {font:'helvetica', fontSize:8.5, cellPadding:1.8, textColor:[20,20,20], lineColor:[190,190,190], lineWidth:0.2, overflow:'linebreak'};
+  const hs = {fillColor:[230,230,230], textColor:[20,20,20], fontStyle:'bold'};
+  const tit = (t, rgb) => { if(y > 255){ doc.addPage(); y = 20; } doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(...(rgb||[20,20,20])); doc.text(t, M, y); y += 3; };
+  tit('1. RESUMEN');
+  doc.autoTable({ startY:y, body:[['Unidades con inspección vencida (a hoy)', String(D.filas.length)+' de '+D.total+' ('+(D.total?Math.round(D.filas.length*100/D.total):0)+'% de la flota)'], ['Turnos de inspección vencidos', String(D.turnosVencidos)], ['Inspecciones cumplidas — '+D.mesTxt, String(D.cumplidas.length)], ['Fecha del informe', D.hoy]],
+    margin:{left:M,right:M}, theme:'grid', styles:st, columnStyles:{0:{fontStyle:'bold',fillColor:[230,230,230],cellWidth:80}} });
+  y = doc.lastAutoTable.finalY + 6;
+  if(D.porArea.length){
+    doc.autoTable({ startY:y, head:[['Área','Vencidas','Cumplidas ('+D.mesTxt+')']], body:D.porArea, margin:{left:M,right:M}, theme:'grid', styles:st, headStyles:hs, columnStyles:{1:{cellWidth:25,halign:'right'},2:{cellWidth:40,halign:'right'}} });
+    y = doc.lastAutoTable.finalY + 10;
+  }
+  tit('2. INSPECCIONES VENCIDAS (' + D.filas.length + ')', [192,0,0]);
+  if(D.filas.length){
+    doc.autoTable({ startY:y, head:[['Patente','Interno','Vehículo','Área','Turno vencido','Días de atraso','Última realizada']],
+      body:D.filas.map(f=>[f.patente, f.interno||'—', f.vehiculo||'—', f.area||'—', fvFechaLinda(f.desde)+(f.turnos.length>1?'\n('+f.turnos.length+' turnos)':''), String(f.dias), f.ultimaHecha?fvFechaLinda(f.ultimaHecha):'Sin registro']),
+      margin:{left:M,right:M}, theme:'grid', styles:st, headStyles:hs,
+      columnStyles:{0:{fontStyle:'bold',cellWidth:21},1:{cellWidth:16},3:{cellWidth:28},4:{cellWidth:23},5:{cellWidth:18,halign:'center',fontStyle:'bold'},6:{cellWidth:22}},
+      didParseCell: d => { if(d.section==='body' && d.column.index===5){ const n=+d.cell.raw; d.cell.styles.textColor = n>30?[192,0,0]:(n>7?[200,100,0]:[140,110,0]); } } });
+    y = doc.lastAutoTable.finalY + 10;
+  } else { doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(90,90,90); doc.text('No hay inspecciones mensuales vencidas.', M, y+4); y += 12; }
+  tit('3. INSPECCIONES CUMPLIDAS — ' + D.mesTxt.toUpperCase() + ' (' + D.cumplidas.length + ')', [0,120,40]);
+  if(D.cumplidas.length){
+    doc.autoTable({ startY:y, head:[['Patente','Interno','Vehículo','Área','Fecha','Origen']],
+      body:D.cumplidas.map(f=>[f.patente, f.interno||'—', f.vehiculo||'—', f.area||'—', fvFechaLinda(f.fecha), f.origen]),
+      margin:{left:M,right:M}, theme:'grid', styles:st, headStyles:hs,
+      columnStyles:{0:{fontStyle:'bold',cellWidth:21},1:{cellWidth:16},3:{cellWidth:28},4:{cellWidth:21},5:{cellWidth:34}} });
+    y = doc.lastAutoTable.finalY + 8;
+  } else { doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(90,90,90); doc.text('No hay inspecciones cumplidas en el período.', M, y+4); y += 12; }
+  if(y > 275){ doc.addPage(); y = 20; }
+  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(100,100,100);
+  doc.text(doc.splitTextToSize('Vencidas: turnos de tipo «Inspección mensual» con fecha anterior a hoy que no están marcados como realizados en la app (de cualquier mes); días contados desde el turno vencido más antiguo de cada unidad. Cumplidas: turnos de inspección mensual cerrados por orden de trabajo o marcados como realizados en el período indicado.', W-2*M), M, y);
+  doc.save('Informe_Inspecciones_' + D.hoyISO + '.pdf');
+}
+async function inspVencidasWord(){
+  if(!window.docx){ alert('La librería de Word todavía se está cargando. Probá de nuevo en unos segundos.'); return; }
+  try{
+    const D = fvInspVencidasDatos();
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ImageRun, ShadingType } = window.docx;
+    const F = 'Aptos';
+    const tr = (text, o={}) => new TextRun({ text:String(text), bold:o.b, italics:o.i, size:o.size||20, font:F, color:o.color });
+    const P = (text, o={}) => new Paragraph({ children:[tr(text,o)], alignment:o.align, spacing:{after:o.after!==undefined?o.after:80, before:o.before||0} });
+    const line = { style:BorderStyle.SINGLE, size:4, color:'808080' };
+    const borders = { top:line, bottom:line, left:line, right:line };
+    const cell = (kids, w, o={}) => new TableCell({ width:{size:w,type:WidthType.DXA}, borders, margins:{top:60,bottom:60,left:100,right:100},
+      shading:o.fill?{fill:o.fill,type:ShadingType.CLEAR,color:'auto'}:undefined, children:Array.isArray(kids)?kids:[kids] });
+    const cp = (t,o={}) => new Paragraph({ children:[tr(t,{size:o.size||18,b:o.b,i:o.i,color:o.color})], alignment:o.align, spacing:{after:o.after||0} });
+    const kids = [];
+    const logoPar = (()=>{ try{ const b=FREDDY_LOGO.split(',')[1]; const by=Uint8Array.from(atob(b),c=>c.charCodeAt(0)); return new Paragraph({ children:[new ImageRun({ data:by, type:'png', transformation:{width:110,height:45} })], spacing:{after:40} }); }catch(e){ return P(''); } })();
+    kids.push(new Table({ width:{size:4400,type:WidthType.DXA}, columnWidths:[4400], rows:[ new TableRow({ children:[ cell([ P('FREDDY EL TALLER S.R.L.',{b:true,size:20,after:20}), P('Área Operaciones y Capacitación',{size:17,after:40}), logoPar, P('Flota Vicuña — Inspecciones mensuales',{i:true,size:16,after:0}) ], 4400) ] }) ] }));
+    kids.push(P('',{after:120}));
+    kids.push(P('INFORME DE INSPECCIONES MENSUALES',{b:true,size:28,align:AlignmentType.CENTER,after:40}));
+    kids.push(P('Inspecciones vencidas y cumplidas',{b:true,size:22,align:AlignmentType.CENTER,after:20}));
+    kids.push(P('Proyecto Vicuña · '+D.hoy,{i:true,size:19,align:AlignmentType.CENTER,after:200}));
+    const W1=3000, W2=6360;
+    const dato = (a,b) => new TableRow({ children:[ cell(cp(a,{b:true,size:19}), W1, {fill:'E6E6E6'}), cell(cp(b,{size:19}), W2) ] });
+    kids.push(new Table({ width:{size:W1+W2,type:WidthType.DXA}, columnWidths:[W1,W2], rows:[
+      dato('Proyecto / Contrato','Proyecto Vicuña — Contrato de mantenimiento de camionetas'),
+      dato('Cliente','Vicuña Argentina S.A.'),
+      dato('Alcance','Turnos de Inspección mensual: vencidos a la fecha y cumplidos en el período'),
+      dato('Período de cumplidas', D.mesTxt),
+      dato('Unidades con inspección vencida', D.filas.length+' de '+D.total+' ('+(D.total?Math.round(D.filas.length*100/D.total):0)+'% de la flota) — '+D.turnosVencidos+' turnos'),
+      dato('Inspecciones cumplidas', String(D.cumplidas.length)),
+      dato('Elaborado por','Eduardo Schvartz — Responsable Área Operaciones y Capacitación'),
+      dato('Fecha del Informe', D.hoy) ] }));
+    const hdr = (arr,ws) => new TableRow({ tableHeader:true, children:arr.map((t,i)=>cell(cp(t,{b:true,size:18}), ws[i], {fill:'E6E6E6'})) });
+    kids.push(P('1. RESUMEN POR ÁREA',{b:true,size:24,before:240,after:100}));
+    const wa=[5360,2000,2000];
+    kids.push(new Table({ width:{size:9360,type:WidthType.DXA}, columnWidths:wa, rows:[ hdr(['Área','Vencidas','Cumplidas'],wa),
+      ...D.porArea.map(([a,v,c]) => new TableRow({ children:[ cell(cp(a),wa[0]), cell(cp(v,{b:true,align:AlignmentType.RIGHT,color:v?'C00000':undefined}),wa[1]), cell(cp(c,{b:true,align:AlignmentType.RIGHT,color:c?'007828':undefined}),wa[2]) ] })) ] }));
+    kids.push(P('2. INSPECCIONES VENCIDAS ('+D.filas.length+')',{b:true,size:24,before:240,after:100}));
+    if(D.filas.length){
+      const wd=[1250,950,2500,1500,1260,900,1000];
+      kids.push(new Table({ width:{size:9360,type:WidthType.DXA}, columnWidths:wd, rows:[ hdr(['Patente','Interno','Vehículo','Área','Turno vencido','Días','Última realizada'],wd),
+        ...D.filas.map(f => new TableRow({ children:[
+          cell(cp(f.patente,{b:true}), wd[0]), cell(cp(f.interno||'—',{color:'CC0000'}), wd[1]),
+          cell(cp(f.vehiculo||'—'), wd[2]), cell(cp(f.area||'—'), wd[3]),
+          cell([cp(fvFechaLinda(f.desde)), ...(f.turnos.length>1?[cp(f.turnos.length+' turnos',{size:16,color:'555555'})]:[])], wd[4]),
+          cell(cp(f.dias,{b:true,align:AlignmentType.CENTER,color:f.dias>30?'C00000':(f.dias>7?'C86400':'8C6E00')}), wd[5]),
+          cell(cp(f.ultimaHecha?fvFechaLinda(f.ultimaHecha):'Sin registro'), wd[6]) ] })) ] }));
+    } else kids.push(P('No hay inspecciones mensuales vencidas.',{size:19}));
+    kids.push(P('3. INSPECCIONES CUMPLIDAS — '+D.mesTxt.toUpperCase()+' ('+D.cumplidas.length+')',{b:true,size:24,before:240,after:100}));
+    if(D.cumplidas.length){
+      const wc=[1250,950,2800,1700,1160,1500];
+      kids.push(new Table({ width:{size:9360,type:WidthType.DXA}, columnWidths:wc, rows:[ hdr(['Patente','Interno','Vehículo','Área','Fecha','Origen'],wc),
+        ...D.cumplidas.map(f => new TableRow({ children:[
+          cell(cp(f.patente,{b:true}), wc[0]), cell(cp(f.interno||'—',{color:'CC0000'}), wc[1]),
+          cell(cp(f.vehiculo||'—'), wc[2]), cell(cp(f.area||'—'), wc[3]),
+          cell(cp(fvFechaLinda(f.fecha),{color:'007828',b:true}), wc[4]), cell(cp(f.origen), wc[5]) ] })) ] }));
+    } else kids.push(P('No hay inspecciones cumplidas en el período.',{size:19}));
+    kids.push(P('Vencidas: turnos de tipo «Inspección mensual» con fecha anterior a hoy que no están marcados como realizados en la app (de cualquier mes); días contados desde el turno vencido más antiguo de cada unidad. Cumplidas: turnos de inspección mensual cerrados por orden de trabajo o marcados como realizados en el período indicado.',{size:16,color:'666666',before:160}));
+    const doc = new Document({ styles:{ default:{ document:{ run:{ font:F, size:20 } } } }, sections:[{ properties:{ page:{ size:{width:12240,height:15840}, margin:{top:1000,right:1440,bottom:1000,left:1440} } }, children:kids }] });
+    const blob = await Packer.toBlob(doc);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Informe_Inspecciones_' + D.hoyISO + '.docx';
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }catch(e){ alert('Error al generar Word: ' + e.message); }
+}
+function inspVencidasExcel(){
+  if(typeof XLSX === 'undefined'){ alert('No se pudo cargar la librería de Excel. Revisá la conexión y probá de nuevo.'); return; }
+  const D = fvInspVencidasDatos();
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([['Patente','Interno','Vehículo','Área','Turno vencido (más antiguo)','Cant. turnos vencidos','Días de atraso','Última inspección realizada']]
+    .concat(D.filas.map(f=>[f.patente, f.interno||'', f.vehiculo, f.area, fvFechaLinda(f.desde), f.turnos.length, f.dias, f.ultimaHecha?fvFechaLinda(f.ultimaHecha):'Sin registro'])));
+  ws['!cols'] = [{wch:11},{wch:10},{wch:38},{wch:20},{wch:22},{wch:18},{wch:14},{wch:24}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Vencidas');
+  const wsC = XLSX.utils.aoa_to_sheet([['Patente','Interno','Vehículo','Área','Fecha','Origen','Técnico']]
+    .concat(D.cumplidas.map(f=>[f.patente, f.interno||'', f.vehiculo, f.area, fvFechaLinda(f.fecha), f.origen, f.tec])));
+  wsC['!cols'] = [{wch:11},{wch:10},{wch:38},{wch:20},{wch:12},{wch:24},{wch:20}];
+  XLSX.utils.book_append_sheet(wb, wsC, 'Cumplidas ' + (D.mes || 'todas'));
+  const ws2 = XLSX.utils.aoa_to_sheet([['Área','Vencidas','Cumplidas ('+D.mesTxt+')']].concat(D.porArea));
+  ws2['!cols'] = [{wch:28},{wch:10},{wch:24}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Por área');
+  XLSX.writeFile(wb, 'Informe_Inspecciones_' + D.hoyISO + '.xlsx');
 }
 
 function fvTareasLargasUnidadHtml(patente, estiloCard){
