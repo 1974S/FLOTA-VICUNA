@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v131';
+const APP_VERSION = 'v132';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -2229,7 +2229,12 @@ function renderTurnos(c) {
       <button onclick="openInspVencidas()" class="cmd-btn" title="Historial de inspecciones mensuales desde el inicio del contrato"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Inspecciones</span></button>
       <button onclick="openEscaneosQR()" class="cmd-btn" title="Registro de escaneos de QR"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Escaneos QR<span class="qrBadge"></span></span></button>
       </div>
-      ` : ''}
+      ` : `
+      <div class="sec-hdr" style="margin:2px 0 10px;">Informes</div>
+      <div class="cmd-row">
+      <button onclick="openInspVencidas()" class="cmd-btn" title="Historial de inspecciones mensuales desde el inicio del contrato"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Inspecciones</span></button>
+      </div>
+      `}
     </div>
     `;
 
