@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v132';
+const APP_VERSION = 'v133';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -8360,13 +8360,20 @@ function kpiValoresMes(D, m){
   const hh = hhDisp > 0 ? hhCons / hhDisp : null;
 
   // 3.- Equipos ejecutados / Equipos programados = unidades con turno cumplido / unidades con turno en la agenda del mes
-  const prog = new Set(), ejec = new Set();
+  // Programados: unidades con turno en la agenda del mes. Ejecutados: de esas, las que tienen
+  // una OT cargada en el mes (otData, hasta la fecha límite; se excluyen las "Venta") o el turno marcado cumplido.
+  const prog = new Set(), ejec = new Set(), conOT = new Set();
+  Object.keys(otData || {}).forEach(p => (otData[p] || []).forEach(o => {
+    if (!o || o.tipo === 'Venta' || !o.fecha_iso || !o.fecha_iso.startsWith(key) || o.fecha_iso > limite) return;
+    const pat = String(o.patente || p || '').trim().toUpperCase(); if (pat) conOT.add(pat);
+  }));
   (Array.isArray(events) ? events : []).forEach(e=>{
     if (!e || !e.fecha || !e.fecha.startsWith(key) || e.fecha > limite) return;
     if (e.pm !== 'PM5' && e.pm !== 'INSP' && e.pm !== 'PRED') return;
     const pat = String(e.dom||'').trim().toUpperCase(); if (!pat) return;
-    prog.add(pat); if (e.cumplido) ejec.add(pat);
+    prog.add(pat); if (e.cumplido || e.origenOT) ejec.add(pat);
   });
+  prog.forEach(pat => { if (conOT.has(pat)) ejec.add(pat); });
   const equipos = prog.size > 0 ? ejec.size / prog.size : null;
 
   return {
