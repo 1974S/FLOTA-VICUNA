@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v133';
+const APP_VERSION = 'v135';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -7146,7 +7146,8 @@ function renderDashboard(c) {
     if (MOSTRAR_VALORES) html += `<button onclick="document.getElementById('inputEstadoPago').click()" class="cmd-btn" title="Cargar Estado de Pago (Excel)"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Estado de pago</span></button>
     <input type="file" id="inputEstadoPago" accept=".xlsx,.xls" style="display:none;" onchange="importarEstadoPago(this.files[0])">`;
     html += `
-    <input type="file" id="inputRosterRep" accept=".xlsx,.xls" style="display:none;" onchange="importarRosterReparaciones(this.files[0])">`;
+    <input type="file" id="inputRosterRep" accept=".xlsx,.xls" style="display:none;" onchange="importarRosterReparaciones(this.files[0])">
+    <input type="file" id="inputTotalesMes" accept=".xlsx,.xls" style="display:none;" onchange="importarTotalesMes(this.files[0])">`;
   }
   html += `<div class="dash-kpis">
     <div class="dash-kpi" style="--k:255,59,48;cursor:pointer;" onclick="openInformePM()" title="Unidades que ya pasaron el km del PM"><span class="n">${dpm.vencidas.length}</span><span class="l">Unidades con PM pasado</span></div>
@@ -7571,8 +7572,9 @@ function renderDashboard(c) {
     const _esAdm = (typeof esAdmin==='function' && esAdmin());
     const _sw = '<span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span>';
     const _extra = (_kb ? `<button onclick="generarInformeKPIWord('${_kb.mes}')" class="cmd-btn" title="Informe mensual de KPI — ${_kb.nombre} (Word)">${_sw}<span class="sw-lbl">Informe KPI ${_kb.nombre}</span></button>` : '')
-      + (_esAdm ? `<button onclick="document.getElementById('inputRosterRep').click()" class="cmd-btn" title="Cargar roster de reparaciones (Excel)">${_sw}<span class="sw-lbl">Roster reparac.</span></button>` : '');
-    const _n = 5 + (_kb?1:0) + (_esAdm?1:0);
+      + (_esAdm ? `<button onclick="document.getElementById('inputRosterRep').click()" class="cmd-btn" title="Cargar roster de reparaciones (Excel)">${_sw}<span class="sw-lbl">Roster reparac.</span></button>` : '')
+      + (_esAdm ? `<button onclick="document.getElementById('inputTotalesMes').click()" class="cmd-btn" title="Cargar los Totales del mes (Excel del sistema) para la Planilla KPI">${_sw}<span class="sw-lbl">Totales del mes</span></button>` : '');
+    const _n = 5 + (_kb?1:0) + (_esAdm?2:0);
     html += `<div class="cmd-row cmd-n" style="--n:${_n};margin-bottom:14px;">
     <button onclick="openInformeEjecutivo()" class="cmd-btn cmd-main" title="Informe ejecutivo"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Informe ejecutivo</span></button>
     <button onclick="openInformeCompleto()" class="cmd-btn" title="Informe de indicadores"><span class="sw-led"></span><span class="sw-base"><span class="sw-key"></span></span><span class="sw-lbl">Indicadores</span></button>
@@ -8339,6 +8341,153 @@ function kpiSetCell(xml, ref, valor, estilo){
   return xml.replace(re, function(){ return nuevo; });
 }
 
+// Escribe una fórmula (con su valor ya calculado, para que se vea aunque no se recalcule) conservando el estilo.
+function kpiSetFormula(xml, ref, formula, valor){
+  const re = new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>[\\s\\S]*?</c>)');
+  const m = re.exec(xml);
+  if (!m) return xml;
+  const sm = /\ss="(\d+)"/.exec(m[1]);
+  const nuevo = '<c r="' + ref + '"' + (sm ? ' s="' + sm[1] + '"' : '') + '><f>' + formula + '</f><v>' + Number(Number(valor).toFixed(2)) + '</v></c>';
+  return xml.replace(re, function(){ return nuevo; });
+}
+
+/* =====================================================================
+   TOTALES DEL MES (Excel del sistema: hoja "MINA" + hoja "TALLER SJ")
+   Se carga una vez por mes y alimenta el recuadro "2.- Repuestos" de la
+   Planilla KPI (renglones 18 a 28), repartido en las categorías 00 a 10.
+   ===================================================================== */
+const TOTALES_KEY = 'fv_totales_mes';
+const TOTALES_CATS = ['00','01','02','03','04','05','06','07','08','09','10'];
+function totalesLeerLocal(){ try { return JSON.parse(localStorage.getItem(TOTALES_KEY) || '{}') || {}; } catch(e){ return {}; } }
+async function totalesCargar(){
+  const res = totalesLeerLocal();
+  try {
+    const snap = await db.ref('totales_mes').once('value');
+    const v = snap.val();
+    if (v) Object.keys(v).forEach(k => { res[k] = v[k]; });
+  } catch(e){ console.warn('totales_mes (Firebase):', e); }
+  return res;
+}
+
+// Lee la matriz de la hoja y devuelve las OT de mina y de San Juan con sus renglones (importes en pesos, neto s/IVA)
+function totalesParsear(mat){
+  const num = x => (typeof x === 'number' && isFinite(x)) ? x : null;
+  const str = x => (x === null || x === undefined) ? '' : String(x).trim();
+  const filaMina = mat.findIndex(r => str((r||[])[4]).toUpperCase() === 'MINA');
+  const filaSJ   = mat.findIndex(r => str((r||[])[2]).toUpperCase() === 'TALLER SJ');
+  if (filaMina < 0 || filaSJ < 0 || filaSJ < filaMina) return null;
+
+  const mina = []; let cur = null;
+  for (let i = filaMina + 1; i < filaSJ; i++) {
+    const r = mat[i] || [];
+    const nro = num(r[2]), pat = str(r[4]);
+    if (nro !== null && pat && pat !== 'Interna' && /^[A-Z0-9]{5,8}$/i.test(pat)) { cur = { nro, pat, lineas: [] }; mina.push(cur); continue; }
+    if (cur && str(r[0]) && num(r[6]) !== null) cur.lineas.push({ desc: str(r[1]), ars: r[6] });
+  }
+
+  const sj = []; cur = null;
+  const esFecha = x => (x instanceof Date) || (typeof x === 'string' && /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}/.test(x));
+  for (let i = filaSJ + 1; i < mat.length; i++) {
+    const r = mat[i] || [];
+    const ord = num(r[3]), pat = str(r[8]);
+    if (ord !== null && esFecha(r[5]) && pat && isNaN(Number(pat))) { cur = { ord, pat, mo: [], gto: [], rep: [] }; sj.push(cur); continue; }
+    if (!cur) continue;
+    const desc = str(r[2]), tipo = str(r[6]);
+    if (!desc || tipo === 'Cliente') continue;
+    if (tipo === 'M.Obra' && num(r[7]) !== null) cur.mo.push({ desc, ars: r[7] });
+    else if (tipo === 'Rec.Gto.' && num(r[10]) !== null) cur.gto.push({ desc, ars: r[10] });
+    else if (!tipo && num(r[7]) !== null && r[7] > 0) cur.mo.push({ desc, ars: r[7] });
+    else if (num(r[10]) !== null && r[10]) cur.rep.push({ desc, ars: r[10] });
+  }
+  return { mina, sj };
+}
+
+// Reparte los importes por categoría (00 a 10). Cada OT va entera a una sola categoría:
+//  1) si es un PM (aceite + filtro de aceite + filtro de aire, o "mantenimiento servicio") -> 00 (mina) / 01 (San Juan)
+//  2) si no, por el sistema reparado (02 a 10) según el texto de la OT
+//  3) si no se reconoce ningún sistema -> 00 (mina) / 01 (San Juan), y se informa aparte
+function totalesClasificar(p, D){
+  const nz = () => { const o = {}; TOTALES_CATS.forEach(c => { o[c] = 0; }); return o; };
+  const out = { mina: nz(), sj: nz(), sinSistema: { mina: 0, sj: 0 }, totalMina: 0, totalSJmo: 0, totalSJrep: 0, otMina: p.mina.length, otSJ: p.sj.length };
+  const norm = s => (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const esPM = textos => { const t = textos.map(norm).join(' | ');
+    return /aceite\s+(de\s+)?(motor|motro|\d+\s*w)/.test(t) && /filtro\s+(de\s+)?aceite/.test(t) && /filtro\s+(de\s+)?aire/.test(t); };
+  const sum = arr => arr.reduce((t, x) => t + (x.ars || 0), 0);
+
+  p.mina.forEach(o => {
+    const total = sum(o.lineas); if (!total) return;
+    out.totalMina += total;
+    const textos = o.lineas.map(l => l.desc);
+    if (esPM(textos)) { out.mina['00'] += total; return; }
+    const cod = D.sistemaDeTextos(textos);
+    if (cod && out.mina[cod] !== undefined) out.mina[cod] += total; else { out.mina['00'] += total; out.sinSistema.mina += total; }
+  });
+  p.sj.forEach(o => {
+    const mo = sum(o.mo), gr = sum(o.gto) + sum(o.rep), total = mo + gr; if (!total) return;
+    out.totalSJmo += mo; out.totalSJrep += gr;
+    const textos = [...o.mo, ...o.gto, ...o.rep].map(l => l.desc);
+    const pm = /mantenimiento\s+(preventivo\s+)?servicio/.test(norm(o.mo.map(l => l.desc).join(' '))) || esPM(textos);
+    if (pm) { out.sj['01'] += total; return; }
+    const cod = D.sistemaDeTextos(textos);
+    if (cod && out.sj[cod] !== undefined) out.sj[cod] += total; else { out.sj['01'] += total; out.sinSistema.sj += total; }
+  });
+  return out;
+}
+
+function totalesMesDeArchivo(nombre){
+  const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','setiembre','octubre','noviembre','diciembre'];
+  const n = (nombre || '').toLowerCase();
+  const i = meses.findIndex(m => n.indexOf(m) > -1);
+  if (i < 0) return '';
+  const mm = i === 9 ? 9 : (i > 9 ? i : i + 1);       // "setiembre" = 9
+  const anio = new Date().getFullYear();
+  return anio + '-' + String(mm).padStart(2, '0');
+}
+
+function importarTotalesMes(file){
+  const inp = document.getElementById('inputTotalesMes');
+  if (!file) return;
+  const D = window.__dash;
+  if (!D) { alert('Abrí primero el Dashboard y volvé a cargar el archivo.'); if (inp) inp.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const mat = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+      const p = totalesParsear(mat);
+      if (!p || (!p.mina.length && !p.sj.length)) { alert('No encontré las secciones "MINA" y "TALLER SJ" en el archivo. Tiene que ser el Excel de Totales del mes tal cual sale del sistema.'); return; }
+
+      const mes = (prompt('¿A qué mes corresponden estos totales? (AAAA-MM)', totalesMesDeArchivo(file.name)) || '').trim();
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) { alert('Mes no válido. Usá el formato AAAA-MM, por ejemplo 2026-11.'); return; }
+      const cot = parseFloat(String(prompt('Cotización del dólar para pasar a USD (pesos por dólar):', '1621') || '').replace(/\./g, '').replace(',', '.'));
+      if (!(cot > 0)) { alert('Cotización no válida.'); return; }
+
+      const r = totalesClasificar(p, D);
+      const reg = { mes, cot, archivo: file.name, cargado: new Date().toISOString(), mina: r.mina, sj: r.sj,
+        sinSistema: r.sinSistema, totalMina: r.totalMina, totalSJmo: r.totalSJmo, totalSJrep: r.totalSJrep, otMina: r.otMina, otSJ: r.otSJ };
+      const todos = totalesLeerLocal(); todos[mes] = reg;
+      try { localStorage.setItem(TOTALES_KEY, JSON.stringify(todos)); } catch(x){}
+      let nube = true;
+      try { await db.ref('totales_mes/' + mes).set(reg); } catch(x){ nube = false; console.warn(x); }
+
+      const u = x => 'USD ' + (x / cot).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+      const lineas = TOTALES_CATS.map(c => `${c}: ${u(r.mina[c] + r.sj[c])}`).join('\n');
+      alert(`Totales de ${mes} cargados (cotización ${cot.toLocaleString('es-AR')}).\n\n` +
+        `Mina: ${r.otMina} OT · repuestos ${u(r.totalMina)}\n` +
+        `San Juan: ${r.otSJ} OT · mano de obra ${u(r.totalSJmo)} + repuestos ${u(r.totalSJrep)}\n` +
+        `Total: ${u(r.totalMina + r.totalSJmo + r.totalSJrep)}\n\n` +
+        `Por categoría:\n${lineas}\n\n` +
+        `Sin sistema reconocido (van a 00 / 01): mina ${u(r.sinSistema.mina)} · San Juan ${u(r.sinSistema.sj)}` +
+        (nube ? '' : '\n\nOJO: no se pudo guardar en Firebase (reglas de la ruta totales_mes); quedó guardado solo en este dispositivo.'));
+    } catch(err) {
+      console.error(err);
+      alert('No se pudo leer el archivo: ' + err.message);
+    } finally { if (inp) inp.value = ''; }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
 // Valores de cada renglón para un mes (mismos cálculos que el Dashboard)
 function kpiValoresMes(D, m){
   const key = m.key, ind = m.ind;
@@ -8397,7 +8546,9 @@ async function generarPlanillaKPI(){
     const zip = await JSZip.loadAsync(bytes, { createFolders: false });
     let xml = await zip.file('xl/worksheets/sheet1.xml').async('string');
 
-    const resumen = [];
+    const resumen = [], resumenRep = [];
+    const totalesMes = await totalesCargar();
+    let repL19 = 0, repM19 = 0;
     meses.forEach(m=>{
       const nMes = parseInt(m.key.slice(5,7));
       if (nMes < 4 || nMes > 12) return;                                   // la planilla va de abril a diciembre
@@ -8408,9 +8559,26 @@ async function generarPlanillaKPI(){
       xml = kpiSetCell(xml, col + '76', v.equipos, 66);                    // 3.- Equipos ejecutados / programados
       xml = kpiSetCell(xml, col + '78', v.mtbf,    17);                    // 5.- MTBF (km)
       xml = kpiSetCell(xml, col + '79', v.mttr,    17);                    // 6.- MTTR
+      // 2.- Repuestos por categoría (renglones 18 a 28) y su subtotal (renglón 30), desde los Totales del mes cargados
+      const tm = totalesMes[m.key];
+      if (tm && tm.cot > 0) {
+        const usdCat = {}; let totRep = 0;
+        TOTALES_CATS.forEach(c => { usdCat[c] = Math.round((((tm.mina||{})[c]||0) + ((tm.sj||{})[c]||0)) / tm.cot * 100) / 100; totRep += usdCat[c]; });
+        TOTALES_CATS.forEach(c => { xml = kpiSetCell(xml, col + (18 + parseInt(c,10)), usdCat[c]); });
+        totRep = Math.round(totRep * 100) / 100;
+        xml = kpiSetFormula(xml, col + '30', 'SUM(' + col + '18:' + col + '29)', totRep);
+        repL19 += usdCat['01']; if (nMes >= 5 && nMes <= 8) repM19 += usdCat['01'];
+        resumenRep.push(`${m.nombre}: USD ${totRep.toLocaleString('es-AR', {maximumFractionDigits:0})} (cotización ${tm.cot.toLocaleString('es-AR')})`);
+      } else {
+        resumenRep.push(`${m.nombre}: sin Totales del mes cargados (repuestos sin completar)`);
+      }
       const pc = x => x === null ? 'sin datos' : (x*100).toFixed(1).replace('.',',') + '%';
       resumen.push(`${m.nombre}: disponibilidad ${pc(v.disp)} · HH ${pc(v.hh)} · equipos ${pc(v.equipos)}${v.eqProg?` (${v.eqEjec}/${v.eqProg})`:''} · MTBF ${v.mtbf===null?'sin datos':v.mtbf.toLocaleString('es-AR')+' km'} · MTTR ${v.mttr===null?'sin datos':String(v.mttr).replace('.',',')+' hs'}`);
     });
+
+    // La fila 01 de Repuestos no traía los totales EOY / YTD que sí tienen las demás filas
+    xml = kpiSetFormula(xml, 'L19', 'SUM(C19:K19)', repL19);
+    xml = kpiSetFormula(xml, 'M19', 'SUM(D19:G19)', repM19);
 
     zip.file('xl/worksheets/sheet1.xml', xml, { createFolders: false });
 
@@ -8432,7 +8600,7 @@ async function generarPlanillaKPI(){
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'Reporte_medicion_acuerdos_KPI_' + ultimo + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 2000);
-    alert('Planilla generada con el formato original.\n\nCompletado desde julio (inicio del contrato):\n\n' + resumen.join('\n'));
+    alert('Planilla generada con el formato original.\n\nCompletado desde julio (inicio del contrato):\n\n' + resumen.join('\n') + '\n\nRepuestos (Totales del mes, mina + San Juan, USD):\n' + resumenRep.join('\n'));
   } catch(e){ console.error(e); alert('No se pudo generar la planilla: ' + e.message); }
 }
 
