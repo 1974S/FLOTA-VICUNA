@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v138';
+const APP_VERSION = 'v139';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -9130,7 +9130,7 @@ function armar(){
 }
 B.onclick=function(){
   var txt; try{ txt=armar(); }catch(e){ aviso('No pude armar el resumen: '+(e.message||e)); return; }
-  var w=window.open('https://claude.ai/artifact/7bod9j5rAEQDpSsjppGnA3','_blank');
+  var w=window.open('https://claude.ai/artifact/7bod9j5rAEQDpSsjppGnA3','fvAsistente','popup=yes,width=470,height=740,left='+Math.max(0,(screen.availWidth||1200)-490)+',top=50');
   copiar(txt).then(function(ok){
     if(ok) aviso('Copié el resumen de la flota ('+Math.max(1,Math.round(txt.length/1000))+' KB). En el asistente tocá Datos, pegalo con Ctrl+V y tocá Guardar datos. Después preguntá lo que necesites.');
     else aviso('No pude copiar automáticamente. Probá de nuevo o permití el portapapeles para este sitio.');
