@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v136';
+const APP_VERSION = 'v137';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -9084,7 +9084,7 @@ if(document.readyState === 'loading'){
 #fvAiMsg{position:fixed;left:14px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:901;max-width:min(380px,calc(100vw - 28px));padding:12px 14px;border-radius:12px;background:var(--card,#1C1C1E);color:var(--text,#fff);border:1px solid #2FA8FF;box-shadow:0 8px 28px rgba(0,0,0,.45);font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif}
 #fvAiMsg[hidden]{display:none}
 </style>
-<button id="fvAiB" type="button" hidden title="Copia un resumen de la flota y abre Claude">Preguntar a Claude</button>
+<button id="fvAiB" type="button" hidden title="Copia un resumen de la flota y abre el asistente">Asistente IA</button>
 <div id="fvAiMsg" hidden></div>
 <script id="fvAsistente">
 (function(){
@@ -9129,9 +9129,9 @@ function armar(){
 }
 B.onclick=function(){
   var txt; try{ txt=armar(); }catch(e){ aviso('No pude armar el resumen: '+(e.message||e)); return; }
-  var w=window.open('https://claude.ai/new','_blank');
+  var w=window.open('https://claude.ai/artifact/7bod9j5rAEQDpSsjppGnA3','_blank');
   copiar(txt).then(function(ok){
-    if(ok) aviso('Copié el resumen de la flota ('+Math.max(1,Math.round(txt.length/1000))+' KB). En Claude, pegalo con Ctrl+V, escribí tu pregunta al final y enviá.');
+    if(ok) aviso('Copié el resumen de la flota ('+Math.max(1,Math.round(txt.length/1000))+' KB). En el asistente tocá Datos, pegalo con Ctrl+V y tocá Guardar datos. Después preguntá lo que necesites.');
     else aviso('No pude copiar automáticamente. Probá de nuevo o permití el portapapeles para este sitio.');
   });
   if(!w) aviso('El navegador bloqueó la ventana. Permití ventanas emergentes para este sitio y volvé a tocar el botón.');
