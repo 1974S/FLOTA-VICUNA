@@ -324,7 +324,7 @@ const okPath=v=>/^(\\\\[^\\\/:*?"<>|]+\\|[A-Za-z]:\\)[^:*?"<>|]*$/.test(v||'');
 const okColor=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 let apps, editing=false, editId=null, color=COLORS[0];
 function clean(a){return {id:String(a.id||('a'+Date.now()+Math.random().toString(36).slice(2,6))),n:String(a.n||'').slice(0,60),d:String(a.d||'').slice(0,160),u:okUrl(a.u)?String(a.u):'',f:okFile(a.f)?String(a.f):'',p:okPath(a.p)?String(a.p).slice(0,300):'',g:String(a.g||'Otras').slice(0,40),i:ICONS[a.i]?a.i:'app',c:okColor(a.c)?a.c:COLORS[0]};}
-function fill(l){l.forEach(a=>{const b=BASE.find(x=>x.id===a.id);if(b&&!a.u&&!a.f&&!a.p){if(b.u){a.u=b.u;if(a.id==='freddy'){a.n=b.n;a.d=b.d;a.g=b.g;}}if(b.p){a.p=b.p;a.d=b.d;}}else if(b&&b.p&&!a.p&&!a.u&&a.f){a.p=b.p;a.f='';}});return l;}
+function fill(l){l.forEach(a=>{const b=BASE.find(x=>x.id===a.id);if(b&&a.id==='flota'&&b.u)a.u=b.u;if(b&&!a.u&&!a.f&&!a.p){if(b.u){a.u=b.u;if(a.id==='freddy'){a.n=b.n;a.d=b.d;a.g=b.g;}}if(b.p){a.p=b.p;a.d=b.d;}}else if(b&&b.p&&!a.p&&!a.u&&a.f){a.p=b.p;a.f='';}});return l;}
 const VKEY='freddy_inicio_vistos';
 function nuevos(l){l=l.map(a=>((a.id==='gmail'&&/^https:\/\/mail\.google\.com/.test(a.u))||(a.id==='correo'&&/^https:\/\/outlook\.office\.com/.test(a.u)))?clean(BASE.find(b=>b.id==='correo')):a);let v;try{v=JSON.parse(localStorage.getItem(VKEY));}catch(e){}if(!Array.isArray(v))v=BASE.map(b=>b.id).filter(id=>!['gmail','correo','whatsapp','dashnov'].includes(id));const add=BASE.filter(b=>!v.includes(b.id)&&!l.some(x=>x.id===b.id)).map(clean);try{localStorage.setItem(VKEY,JSON.stringify(BASE.map(b=>b.id)));}catch(e){}const front=add.filter(a=>a.g==='Comunicación');return front.concat(l,add.filter(a=>a.g!=='Comunicación'));}
 function load(){
