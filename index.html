@@ -516,20 +516,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function cEv(e){if(!e||!/^\d{4}-\d\d-\d\d$/.test(e.f||'')||!String(e.t||'').trim())return null;const hh=v=>/^\d\d:\d\d$/.test(v||'')?v:'';return {id:String(e.id||('e'+Date.now()+Math.random().toString(36).slice(2,6))),t:String(e.t).trim().slice(0,80),f:e.f,h1:hh(e.h1),h2:hh(e.h2),l:String(e.l||'').slice(0,80),n:String(e.n||'').slice(0,240),c:COLORS.includes(e.c)?e.c:'#22d3ee'};}
 let evs=[];try{const r=JSON.parse(localStorage.getItem(AKEY));if(Array.isArray(r))evs=r.map(cEv).filter(Boolean);}catch(e){}
-let agDb=null,agT=null;
-function saveEv(){try{localStorage.setItem(AKEY,JSON.stringify(evs));}catch(e){toast('No se pudo guardar la agenda en este navegador');}
-  if(agDb){clearTimeout(agT);agT=setTimeout(()=>{try{agDb.doc('agenda/main').set({json:JSON.stringify(evs)}).catch(()=>{});}catch(e){}},400);}}
-(async function agInit(){try{
-  if(!window.claude||!claude.use)return;
-  const db=await claude.use('db');if(!db)return;
-  const sn=await db.doc('agenda/main').get();let rem=[];
-  if(sn.exists){try{rem=JSON.parse(sn.data().json)||[];}catch(e){}}
-  const m=new Map();rem.map(cEv).filter(Boolean).forEach(e=>m.set(e.id,e));evs.forEach(e=>m.set(e.id,e));
-  const antes=evs.length;evs=[...m.values()];agDb=db;
-  try{localStorage.setItem(AKEY,JSON.stringify(evs));}catch(e){}
-  db.doc('agenda/main').set({json:JSON.stringify(evs)}).catch(()=>{});
-  if(evs.length!==antes&&typeof pintaAgenda==='function')pintaAgenda();
-}catch(e){}})();
+function saveEv(){try{localStorage.setItem(AKEY,JSON.stringify(evs));}catch(e){toast('No se pudo guardar la agenda en este navegador');}}
 let calM=new Date();calM=new Date(calM.getFullYear(),calM.getMonth(),1);let selD=ymd(new Date()),ultHoy=selD;
 const ordEv=(a,b)=>(a.h1||'')<(b.h1||'')?-1:(a.h1||'')>(b.h1||'')?1:0;
 function irA(ds){selD=ds;const d=new Date(ds+'T12:00:00');calM=new Date(d.getFullYear(),d.getMonth(),1);pintaAgenda();}
