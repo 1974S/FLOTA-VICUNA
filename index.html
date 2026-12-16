@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v135';
+const APP_VERSION = 'v136';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -9078,5 +9078,166 @@ if(document.readyState === 'loading'){
 }
 
 </script>
+<style id="fvAiCss">
+#fvAiB{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:900;min-height:46px;padding:0 18px;border-radius:99px;border:1px solid #2FA8FF;background:var(--card,#1C1C1E);color:var(--text,#fff);font:700 14px -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;box-shadow:0 0 18px rgba(47,168,255,.45),0 4px 14px rgba(0,0,0,.35)}
+#fvAiP{position:fixed;left:14px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:901;width:min(430px,calc(100vw - 28px));height:min(620px,calc(100vh - 110px));display:flex;flex-direction:column;background:var(--card,#1C1C1E);color:var(--text,#fff);border:1px solid var(--border,#38383A);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.5);overflow:hidden;font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif}
+#fvAiP[hidden],#fvAiB[hidden],#fvAiK[hidden]{display:none}
+#fvAiP header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border,#38383A);font-weight:700}
+#fvAiP header span{flex:1}
+#fvAiP header button{background:none;border:1px solid var(--border,#38383A);color:inherit;border-radius:8px;padding:4px 9px;cursor:pointer;font-size:13px}
+#fvAiL{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.fvM{max-width:92%;padding:8px 11px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}
+.fvM.u{align-self:flex-end;background:#1670CC;color:#fff}
+.fvM.a{align-self:flex-start;background:var(--bg,#000);border:1px solid var(--border,#38383A)}
+.fvM.s{align-self:flex-start;font-size:12px;color:var(--text2,#AEAEB2);background:none;padding:0 4px}
+.fvM.ok{align-self:flex-start;font-size:13px;background:rgba(52,199,89,.14);border:1px solid rgba(52,199,89,.5)}
+#fvAiF{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border,#38383A)}
+#fvAiT{flex:1;resize:none;height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--border,#38383A);background:var(--bg,#000);color:inherit;font:inherit}
+#fvAiF button{border:0;border-radius:10px;padding:0 16px;background:#1670CC;color:#fff;font-weight:700;cursor:pointer}
+#fvAiF button:disabled{opacity:.5}
+#fvAiK{padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+#fvAiK input{padding:9px 10px;border-radius:10px;border:1px solid var(--border,#38383A);background:var(--bg,#000);color:inherit;font:inherit}
+#fvAiK button{align-self:flex-start;border:0;border-radius:10px;padding:8px 14px;background:#1670CC;color:#fff;font-weight:700;cursor:pointer}
+</style>
+<button id="fvAiB" type="button" hidden>Asistente IA</button>
+<div id="fvAiP" hidden>
+  <header><span>Asistente de Flota Vicuña</span><button type="button" id="fvAiNew" title="Nueva conversación">Nueva</button><button type="button" id="fvAiCfg" title="Clave de API">Clave</button><button type="button" id="fvAiX" aria-label="Cerrar">✕</button></header>
+  <div id="fvAiK" hidden>
+    <div>Pegá tu clave de API de Anthropic (empieza con <b>sk-ant-</b>). Se guarda solo en este navegador, no en GitHub ni en la base de datos.</div>
+    <input id="fvAiKey" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <button type="button" id="fvAiKs">Guardar clave</button>
+  </div>
+  <div id="fvAiL"></div>
+  <form id="fvAiF"><textarea id="fvAiT" placeholder="Escribí lo que necesitás…" rows="1"></textarea><button type="submit" id="fvAiS">Enviar</button></form>
+</div>
+<script id="fvAsistente">
+(function(){
+'use strict';
+var KEY_LS='fv_ai_key', MODEL='claude-sonnet-5-5', MAXIT=8;
+var $=function(i){return document.getElementById(i);};
+var B=$('fvAiB'),P=$('fvAiP'),L=$('fvAiL'),T=$('fvAiT'),F=$('fvAiF'),S=$('fvAiS'),K=$('fvAiK');
+if(!B||!P)return;
+var hist=[],busy=false;
+
+function admin(){ try{ return typeof esAdmin==='function' && esAdmin(); }catch(e){ return false; } }
+setInterval(function(){ var a=admin(); B.hidden=!a; if(!a)P.hidden=true; },800);
+
+function getKey(){ try{return localStorage.getItem(KEY_LS)||'';}catch(e){return '';} }
+function bub(c,t){ var d=document.createElement('div'); d.className='fvM '+c; d.textContent=t; L.appendChild(d); L.scrollTop=L.scrollHeight; return d; }
+function nueva(){ hist=[]; L.innerHTML=''; bub('a','Hola, soy el asistente de la flota. Puedo consultar turnos, órdenes de trabajo y unidades, y también cargar, modificar, marcar como realizados o eliminar turnos. Para eliminar siempre te pido confirmación. ¿Qué necesitás?'); }
+function pedirClave(){ K.hidden=false; $('fvAiKey').value=''; $('fvAiKey').focus(); }
+
+B.onclick=function(){ P.hidden=!P.hidden; if(!P.hidden){ if(!L.children.length)nueva(); if(!getKey())pedirClave(); else T.focus(); } };
+$('fvAiX').onclick=function(){P.hidden=true;};
+$('fvAiNew').onclick=nueva;
+$('fvAiCfg').onclick=function(){ if(K.hidden)pedirClave(); else K.hidden=true; };
+$('fvAiKs').onclick=function(){ var v=$('fvAiKey').value.trim(); if(!/^sk-ant-/.test(v)){ bub('s','Esa clave no parece válida: tiene que empezar con sk-ant-'); return; } try{localStorage.setItem(KEY_LS,v);}catch(e){} K.hidden=true; bub('s','Clave guardada en este navegador.'); T.focus(); };
+T.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); F.requestSubmit(); } });
+
+/* ---------- utilidades de datos ---------- */
+function hoyISO(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function normPat(p){ return String(p||'').replace(/\s+/g,'').toUpperCase(); }
+function resumenTurno(e){ var st=''; try{ st=getStatus(e).st; }catch(x){}
+  return {id:e.id,patente:e.dom,vehiculo:e.vehiculo||'',fecha:e.fecha,tipo:e.pm,estado:st,area:e.area||'',tecnico:e.tec||'',km_actual:e.kmA,km_ultimo_servicio:e.kmU,obs:e.obs||'',desde_OT:!!e.origenOT}; }
+function turnoPorId(id){ return events.find(function(x){return String(x.id)===String(id);}); }
+function otLista(){ var r=[]; try{ Object.keys(otData||{}).forEach(function(p){ (otData[p]||[]).forEach(function(o){ if(o)r.push({patente:o.patente||p,nro:o.nro||'',fecha:o.fecha_iso||o.fecha||'',tipo:o.tipo||'',km:o.km||o.kilometraje||'',asesor:o.asesor||'',trabajos:(o.trabajos||[]).map(function(t){return t&&t.desc;}).filter(Boolean).slice(0,6)}); }); }); }catch(e){} return r; }
+function permitido(){ if(!admin()) throw new Error('Solo el administrador puede hacer cambios.'); }
+function persistir(ev){ saveLS(); saveFirebase(ev); try{render();}catch(e){} }
+var TIPOS=['PM5','CORR','PRED','INSP'];
+
+var TOOLS=[
+ {name:'resumen_flota',description:'Resumen general: cantidad de unidades, turnos por estado (Pendiente, Próximo límite, Vencido, Cumplido), y los turnos vencidos o por vencer más urgentes.',input_schema:{type:'object',properties:{}}},
+ {name:'buscar_turnos',description:'Busca turnos. Todos los filtros son opcionales.',input_schema:{type:'object',properties:{patente:{type:'string'},desde:{type:'string',description:'AAAA-MM-DD'},hasta:{type:'string',description:'AAAA-MM-DD'},tipo:{type:'string',enum:['PM5','CORR','PRED','INSP']},estado:{type:'string',enum:['Pendiente','Próximo límite','Vencido','Cumplido']},limite:{type:'integer'}}}},
+ {name:'ver_unidad',description:'Ficha de una unidad por patente: datos de la flota, sus turnos y sus últimas órdenes de trabajo.',input_schema:{type:'object',properties:{patente:{type:'string'}},required:['patente']}},
+ {name:'listar_ot',description:'Lista órdenes de trabajo (OT) importadas. Filtros opcionales.',input_schema:{type:'object',properties:{patente:{type:'string'},desde:{type:'string'},hasta:{type:'string'},tipo:{type:'string'},limite:{type:'integer'}}}},
+ {name:'crear_turno',description:'Crea un turno nuevo. La unidad tiene que existir en la flota. Si falta un dato obligatorio, preguntáselo al usuario antes de llamar.',input_schema:{type:'object',properties:{patente:{type:'string'},fecha:{type:'string',description:'AAAA-MM-DD'},tipo:{type:'string',enum:['PM5','CORR','PRED','INSP']},km_actual:{type:'integer'},km_ultimo_servicio:{type:'integer'},area:{type:'string'},tecnico:{type:'string'},observaciones:{type:'string'}},required:['patente','fecha','tipo','km_actual','km_ultimo_servicio','area']}},
+ {name:'marcar_turno',description:'Marca un turno como cumplido (realizado) o lo reabre. No sirve para turnos que vienen de una OT importada.',input_schema:{type:'object',properties:{id:{type:'integer'},cumplido:{type:'boolean'}},required:['id','cumplido']}},
+ {name:'editar_turno',description:'Cambia fecha, técnico, observaciones, área o km de un turno existente.',input_schema:{type:'object',properties:{id:{type:'integer'},fecha:{type:'string'},tecnico:{type:'string'},observaciones:{type:'string'},area:{type:'string'},km_actual:{type:'integer'},km_ultimo_servicio:{type:'integer'}},required:['id']}},
+ {name:'eliminar_turno',description:'Elimina un turno. El sistema le pide confirmación al usuario en pantalla antes de borrar.',input_schema:{type:'object',properties:{id:{type:'integer'}},required:['id']}},
+ {name:'ir_a_pestana',description:'Abre una pestaña de la app: inicio, turnos, dashboard, flota o plan.',input_schema:{type:'object',properties:{pestana:{type:'string',enum:['inicio','turnos','dashboard','flota','plan']}},required:['pestana']}},
+ {name:'abrir_turno',description:'Abre el detalle de un turno en pantalla.',input_schema:{type:'object',properties:{id:{type:'integer'}},required:['id']}}
+];
+
+var IMPL={
+ resumen_flota:function(){ var c={}; events.forEach(function(e){ var s=''; try{s=getStatus(e).st;}catch(x){} c[s]=(c[s]||0)+1; });
+   var urg=events.filter(function(e){ try{var s=getStatus(e).st; return s==='Vencido'||s==='Próximo límite';}catch(x){return false;} }).sort(function(a,b){return a.fecha<b.fecha?-1:1;}).slice(0,15).map(resumenTurno);
+   return {unidades:FLOTA_VICUNA.length,turnos_total:events.length,turnos_por_estado:c,urgentes:urg}; },
+ buscar_turnos:function(i){ var p=i.patente?normPat(i.patente):''; var r=events.filter(function(e){ if(p&&normPat(e.dom)!==p)return false; if(i.desde&&e.fecha<i.desde)return false; if(i.hasta&&e.fecha>i.hasta)return false; if(i.tipo&&e.pm!==i.tipo)return false; if(i.estado){ var s=''; try{s=getStatus(e).st;}catch(x){} if(s!==i.estado)return false; } return true; }).sort(function(a,b){return a.fecha<b.fecha?-1:a.fecha>b.fecha?1:0;});
+   var lim=Math.min(i.limite||40,80); return {total:r.length,mostrados:Math.min(r.length,lim),turnos:r.slice(0,lim).map(resumenTurno)}; },
+ ver_unidad:function(i){ var u=flotaBuscar(i.patente); if(!u) return {error:'No existe esa patente en la flota.'}; var p=u.patente;
+   var t=events.filter(function(e){return normPat(e.dom)===p;}).sort(function(a,b){return a.fecha<b.fecha?1:-1;}).slice(0,15).map(resumenTurno);
+   var o=otLista().filter(function(x){return normPat(x.patente)===p;}).sort(function(a,b){return String(a.fecha)<String(b.fecha)?1:-1;}).slice(0,10);
+   return {unidad:u,turnos:t,ultimas_ot:o}; },
+ listar_ot:function(i){ var p=i.patente?normPat(i.patente):''; var r=otLista().filter(function(o){ if(p&&normPat(o.patente)!==p)return false; if(i.desde&&String(o.fecha)<i.desde)return false; if(i.hasta&&String(o.fecha)>i.hasta)return false; if(i.tipo&&String(o.tipo).toUpperCase()!==String(i.tipo).toUpperCase())return false; return true; }).sort(function(a,b){return String(a.fecha)<String(b.fecha)?1:-1;});
+   var lim=Math.min(i.limite||30,60); return {total:r.length,mostradas:Math.min(r.length,lim),ot:r.slice(0,lim)}; },
+ crear_turno:function(i){ permitido();
+   if(TIPOS.indexOf(i.tipo)<0) return {error:'Tipo inválido. Usá PM5, CORR, PRED o INSP.'};
+   if(!/^\d{4}-\d\d-\d\d$/.test(i.fecha||'')) return {error:'La fecha tiene que ser AAAA-MM-DD.'};
+   var u=flotaBuscar(i.patente); if(!u) return {error:'Esa patente no está en la flota.'};
+   if(!(i.km_actual>0)||!(i.km_ultimo_servicio>0)) return {error:'Faltan los km actuales y/o del último servicio.'};
+   if(i.km_actual<i.km_ultimo_servicio) return {error:'Los km actuales no pueden ser menores a los del último servicio.'};
+   var checklist=(planData&&planData[i.tipo])?planData[i.tipo].map(function(t){return {id:t.id,n:t.n,sys:t.sys,freq:t.freq,costo:t.costo||0,tiempo:t.tiempo||'',repuestos:t.repuestos||[],notas:t.notas||'',done:false};}):null;
+   var ev={id:nid++,dom:u.patente,vehiculo:u.vehiculo||'','año':u['año']||'',fecha:i.fecha,kmA:i.km_actual,kmU:i.km_ultimo_servicio,pm:i.tipo,area:i.area||u.area||'',tec:(i.tecnico||'').trim(),aceite:'',obs:(i.observaciones||'').trim(),checklist:checklist};
+   events.push(ev); persistir(ev); return {ok:true,turno:resumenTurno(ev)}; },
+ marcar_turno:function(i){ permitido(); var e=turnoPorId(i.id); if(!e) return {error:'No existe ese turno.'}; if(e.origenOT) return {error:'Ese turno viene de una OT importada y se cierra solo.'};
+   e.cumplido=!!i.cumplido; persistir(e); return {ok:true,turno:resumenTurno(e)}; },
+ editar_turno:function(i){ permitido(); var e=turnoPorId(i.id); if(!e) return {error:'No existe ese turno.'};
+   if(i.fecha){ if(!/^\d{4}-\d\d-\d\d$/.test(i.fecha)) return {error:'La fecha tiene que ser AAAA-MM-DD.'}; e.fecha=i.fecha; }
+   if(i.tecnico!==undefined)e.tec=String(i.tecnico).trim(); if(i.observaciones!==undefined)e.obs=String(i.observaciones).trim(); if(i.area!==undefined)e.area=i.area;
+   if(i.km_actual)e.kmA=i.km_actual; if(i.km_ultimo_servicio)e.kmU=i.km_ultimo_servicio;
+   if(e.kmA<e.kmU) return {error:'Los km actuales no pueden ser menores a los del último servicio.'};
+   persistir(e); return {ok:true,turno:resumenTurno(e)}; },
+ eliminar_turno:function(i){ permitido(); var e=turnoPorId(i.id); if(!e) return {error:'No existe ese turno.'};
+   var r=resumenTurno(e); if(!confirm('El asistente quiere ELIMINAR este turno:\n\n'+r.patente+' · '+r.tipo+' · '+r.fecha+'\n\n¿Confirmás?')) return {cancelado:true,mensaje:'El usuario no confirmó; no se borró nada.'};
+   deleteFirebase(e.id); events=events.filter(function(x){return x.id!==e.id;}); saveLS(); try{closeDet();}catch(x){} try{render();}catch(x){} return {ok:true,eliminado:r}; },
+ ir_a_pestana:function(i){ var b=document.querySelector('.tab-btn[onclick*="\''+i.pestana+'\'"]'); if(!b||b.style.display==='none') return {error:'Esa pestaña no está disponible.'}; setTab(i.pestana,b); return {ok:true}; },
+ abrir_turno:function(i){ if(!turnoPorId(i.id)) return {error:'No existe ese turno.'}; openDet(Number(i.id)); return {ok:true}; }
+};
+var ACCION={crear_turno:1,marcar_turno:1,editar_turno:1,eliminar_turno:1};
+
+function system(){ var d=new Date(); return 'Sos el asistente de la app "Flota Vicuña" de Freddy El Taller S.R.L. (mantenimiento de la flota liviana Toyota del Proyecto Vicuña, San Juan, Argentina). Hablás en castellano rioplatense, breve y práctico. Hoy es '+d.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' ('+hoyISO()+'). La flota tiene '+FLOTA_VICUNA.length+' unidades. Tipos de turno: PM5 (PM 5.000 km), CORR (correctivo), PRED (predictivo), INSP (inspección mensual). El usuario es el administrador y te autorizó a hacer las acciones de la app con las herramientas. Reglas: 1) Consultá siempre los datos con las herramientas, nunca los inventes. 2) Antes de crear un turno asegurate de tener patente, fecha, tipo, km actuales, km del último servicio y área; si falta algo, preguntalo. 3) Para eliminar, llamá a eliminar_turno: el sistema pide confirmación en pantalla. 4) Después de una acción decí en una línea qué quedó hecho. 5) Lo que no podés hacer desde acá: importar OT desde PDF, importar planillas Excel, generar informes, presupuestos o remitos; en esos casos decile en qué pestaña hacerlo. 6) Si una herramienta devuelve error, explicalo y proponé cómo seguir.'; }
+
+async function llamar(msgs){
+  var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':getKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODEL,max_tokens:2048,system:system(),tools:TOOLS,messages:msgs})});
+  if(!r.ok){ var tx=''; try{tx=(await r.json()).error.message;}catch(e){} var er=new Error(tx||('Error '+r.status)); er.status=r.status; throw er; }
+  return r.json();
+}
+function recortar(){ while(hist.length>24)hist.shift(); while(hist.length&&!(hist[0].role==='user'&&typeof hist[0].content==='string'))hist.shift(); }
+function limitar(o){ var s=JSON.stringify(o); return s.length>9000?s.slice(0,9000)+'…(recortado)':s; }
+
+async function turno(texto){
+  hist.push({role:'user',content:texto}); recortar();
+  for(var it=0;it<MAXIT;it++){
+    var res=await llamar(hist);
+    hist.push({role:'assistant',content:res.content});
+    var txt=res.content.filter(function(b){return b.type==='text';}).map(function(b){return b.text;}).join('\n').trim();
+    if(txt)bub('a',txt);
+    var usos=res.content.filter(function(b){return b.type==='tool_use';});
+    if(!usos.length||res.stop_reason!=='tool_use')return;
+    var out=[];
+    for(var k=0;k<usos.length;k++){ var u=usos[k],val;
+      try{ val=await IMPL[u.name](u.input||{}); }catch(e){ val={error:String(e&&e.message||e)}; }
+      if(ACCION[u.name]&&val&&val.ok)bub('ok','✔ '+({crear_turno:'Turno creado',marcar_turno:'Turno actualizado',editar_turno:'Turno modificado',eliminar_turno:'Turno eliminado'})[u.name]+(val.turno?': '+val.turno.patente+' · '+val.turno.tipo+' · '+val.turno.fecha:val.eliminado?': '+val.eliminado.patente+' · '+val.eliminado.tipo+' · '+val.eliminado.fecha:''));
+      out.push({type:'tool_result',tool_use_id:u.id,content:limitar(val)}); }
+    hist.push({role:'user',content:out});
+  }
+  bub('s','Corté acá por la cantidad de pasos. Decime si seguimos.');
+}
+
+F.addEventListener('submit',async function(ev){
+  ev.preventDefault(); if(busy)return; var t=T.value.trim(); if(!t)return;
+  if(!getKey()){ pedirClave(); return; }
+  var base=hist.length; T.value=''; bub('u',t); busy=true; S.disabled=true; var w=bub('s','Pensando…');
+  try{ await turno(t); }
+  catch(e){ if(e.status===401){ bub('s','La clave de API no es válida. Tocá "Clave" para cargar otra.'); }
+    else if(e.status===429){ bub('s','Se alcanzó el límite de uso de la API. Probá de nuevo en un momento.'); }
+    else if(e.status===400&&/credit|balance/i.test(e.message||'')){ bub('s','La cuenta de Anthropic no tiene saldo. Cargá crédito en console.anthropic.com.'); }
+    else { bub('s','No pude responder: '+(e.message||e)); }
+    hist.length=base; }
+  w.remove(); busy=false; S.disabled=false; T.focus();
+});
+})();
+</script>
+
 </body>
 </html>
