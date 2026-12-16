@@ -50,13 +50,18 @@ h1{font:800 clamp(32px,5.4vw,50px)/1.05 "Exo 2",sans-serif;margin:26px 0 6px;tex
 .sub{color:var(--mut);margin:0 0 18px}
 .top2{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 20px}
 .top2 h1{margin-top:26px}
-.mv{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;margin:22px 0 18px}
-.mv article{background:linear-gradient(160deg,var(--c1),var(--c2));border:1px solid var(--line);border-left:4px solid var(--red);border-radius:14px;padding:16px 18px}
-.mv h2{font:800 18px "Exo 2",sans-serif;color:var(--cy);margin:0 0 6px}
-.mv ul{margin:0;padding-left:20px;color:var(--ink);font-size:15px;line-height:1.55}
-.mv p{margin:0;color:var(--ink);font-size:15px;line-height:1.55}
-@media(max-width:1000px){.mv{grid-template-columns:1fr}}
-
+.fila1{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:12px;margin:0 0 12px;align-items:start}
+.fila1 .clima{margin:0}
+.hoy{background:linear-gradient(160deg,var(--c1),var(--c2));border:1px solid var(--line);border-radius:14px;padding:14px}
+.agenda>#camBox{background:none;border:0;padding:0;display:flex}
+.camx{--c:var(--cy);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;width:100%;background:linear-gradient(160deg,var(--c1),var(--c2));border:1px solid var(--c);border-radius:16px;padding:20px;box-shadow:0 0 22px -10px var(--c)}
+.camx .cabe{display:flex;align-items:center;gap:14px}
+.camx .ic{width:64px;height:64px}
+.camx .nm{font-size:22px}.camx .sm{font-size:13px;color:var(--mut)}
+.camx .acc{display:flex;flex-wrap:wrap;gap:8px}
+.camx .nota{font-size:12px;color:var(--mut);margin:0}
+.camx .open,.camx .btn{min-height:44px}
+@media(max-width:800px){.fila1{grid-template-columns:1fr}}
 .agenda{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:12px;margin:0 0 18px}
 .agenda>div{background:linear-gradient(160deg,var(--c1),var(--c2));border:1px solid var(--line);border-radius:14px;padding:14px}
 .chead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
@@ -195,15 +200,17 @@ form textarea{min-height:70px;resize:vertical}
   <div class="clock"><div><div class="t" id="hora">--:--</div><div class="d" id="fecha"></div></div><button class="btn modo" id="bModo" type="button" aria-pressed="false"></button></div>
 </header>
 
-<section class="mv" aria-label="Misión y visión">
-  <article><h2>Nuestra Misión</h2><p>Satisfacer las necesidades y expectativas de los clientes, en servicio, puntualidad y efectividad, a través de la mejora continua de nuestro sistema de gestión, cumpliendo con los requerimientos legales y reglamentarios aplicables, y desarrollando al mismo tiempo nuestro factor humano.</p></article>
-  <article><h2>Nuestra Visión</h2><p>Ser una Organización reconocida, confiable y competitiva; asegurando relaciones a largo plazo con nuestros Clientes y la sustentabilidad en el futuro.</p></article>
-  <article><h2>Nuestros Valores</h2><ul><li>Compromiso con la seguridad</li><li>Transparencia en cada gestión</li><li>Cercanía con nuestros clientes</li><li>Flexibilidad y soluciones a medida</li></ul></article>
-</section>
-<section class="clima" id="clima" aria-label="Estado del clima"></section>
-<section class="agenda" aria-label="Agenda">
+<div class="top2">
+<div><h1 id="saludo">Mis aplicaciones</h1>
+<p class="sub">Tocá un panel para abrir la aplicación o el tablero.</p></div>
+</div>
+<div class="fila1">
+<section class="clima" id="clima" aria-label="Estado del clima"><p class="clnota">Cargando el clima…</p></section>
+<div class="hoy" aria-label="Agenda de hoy"><div class="dhead"><div><div class="dtit" id="agT">Hoy</div><div class="dsub" id="agS"></div></div><button class="btn red" type="button" id="agN">+ Evento</button></div><div id="agL"></div></div>
+</div>
+<section class="agenda" aria-label="Calendario y cámaras">
   <div id="cal"></div>
-  <div><div class="dhead"><div><div class="dtit" id="agT">Hoy</div><div class="dsub" id="agS"></div></div><button class="btn red" type="button" id="agN">+ Evento</button></div><div id="agL"></div></div>
+  <div id="camBox"></div>
 </section>
 
 <form class="go" id="goF" autocomplete="off">
@@ -274,6 +281,16 @@ form textarea{min-height:70px;resize:vertical}
   <form class="aiF" id="aiF"><textarea id="aiT" rows="2" placeholder="Preguntá o pedí algo. Ej.: agendá reunión el viernes a las 10" aria-label="Mensaje"></textarea><button class="btn red" type="submit">Enviar</button></form>
 </section>
 
+<dialog id="dlg4"><form id="frm4" method="dialog">
+  <h2>Vincular cámaras</h2>
+  <label>ID o alias de AnyDesk<input id="adI" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Ej.: 123 456 789  o  nombre@ad"></label>
+  <p class="ayuda">Es el número que ves en AnyDesk de la computadora donde están las cámaras. Queda guardado solo en este navegador.</p>
+  <label>Ruta de SmartPSS en tu PC (opcional)<input id="spI" maxlength="300" autocomplete="off" spellcheck="false" placeholder="C:\Program Files\Smart Professional Surveillance System\SmartPSS\SmartPSS.exe"></label>
+  <p class="ayuda">Clic derecho en el acceso directo de SmartPSS, Propiedades, y copiá el campo Destino. Con eso el botón copia la ruta para pegarla en Win+R.</p>
+  <p class="msg" id="adM"></p>
+  <div class="row"><button class="btn" type="button" id="adC">Cancelar</button><button class="btn red" type="submit">Guardar</button></div>
+</form></dialog>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -303,6 +320,7 @@ const BASE=[
   {id:'livvic',n:'Livianos Vicuña v1.0',d:'Gestión de livianos del Proyecto Vicuña: equipos, sectores, turnos y contactos.',p:'C:\\Users\\El Taller\\OneDrive\\Desktop\\APLICACIONES VICUÑA\\Livianos Vicuna v1.0.html',g:'Proyecto Vicuña',i:'camioneta',c:'#60a5fa'},
   {id:'dashvic',n:'Dashboard Vicuña Julio 2026',d:'Tablero de control de la flota Vicuña, julio 2026.',p:'C:\\Users\\El Taller\\OneDrive\\Desktop\\DASHBOARD Y TABLERO DE CONTROL\\Dashboard_Vicuna_Julio2026.html',g:'Proyecto Vicuña',i:'tablero',c:'#a3e635'},
   {id:'livvel',n:'Livianos Veladero v4.1.4',d:'Gestión de livianos de Mina Veladero: equipos, turnos, contactos e informes.',p:'C:\\Users\\El Taller\\OneDrive\\Desktop\\DASHBOARD Y TABLERO DE CONTROL\\Livianos_Veladero_v4.1.4.html',g:'Veladero y flota Toyota',i:'camioneta',c:'#f97316'},
+  {id:'camveladero',n:'Cámaras Veladero',d:'Cámaras de Mina Veladero: vista en vivo de los puntos de la operación.',u:'',g:'Veladero y flota Toyota',i:'camara',c:'#fb7185'},
   {id:'daser',n:'DASER Control de Flota MAS',d:'Control de flota MAS compartido por DASER. Se abre con tu sesión de Claude.',u:'https://claude.ai/artifact/JiWuDh5FQeCSmvtNCcPt1X',g:'Veladero y flota Toyota',i:'tablero',c:'#a3e635'},
   {id:'dashmay',n:'Control de Flota Mayo',d:'Dashboard Freddy de control de flota, mayo 2026.',f:'dashboard-control-flota-mayo.html',g:'Veladero y flota Toyota',i:'tablero',c:'#22d3ee'},
   {id:'dashjun',n:'Control de Flota Junio',d:'Dashboard de control de flota MAS, junio 2026.',f:'dashboard-control-flota-junio.html',g:'Veladero y flota Toyota',i:'tablero',c:'#34d399'},
@@ -313,7 +331,15 @@ const BASE=[
   {id:'escuela',n:'Talleres Escuela',d:'Tablero de gestión de capacitación de los Talleres Escuela Jáchal y Rodeo.',u:'https://capacitacionfreddy.netlify.app/index.html',g:'Freddy El Taller',i:'escuela',c:'#60a5fa'},
   {id:'schvartz',n:'SCHVARTZ',d:'Unidades de la familia: kilómetros, reparaciones, gastos y QR de cada móvil.',u:'https://1974s.github.io/SCHVARTZ/',g:'Personal',i:'familia',c:'#fb7185'}
 ];
-const $=s=>document.getElementById(s);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.getElementById(s);
+const ADK='freddy_inicio_anydesk';
+const okAd=v=>/^[\w.\-@]{3,60}$/.test(v||'');
+const SPK='freddy_inicio_smartpss';
+const SP_DEF='C:\\Program Files\\Smart Professional Surveillance System\\SmartPSS\\SmartPSS.exe';
+const AD_CAM='1807654722';
+function spGet(){try{const v=localStorage.getItem(SPK);return /^[A-Za-z]:\\[^:*?"<>|]*$/.test(v||'')?v:SP_DEF;}catch(e){return SP_DEF;}}
+function adGet(){try{const v=localStorage.getItem(ADK);return okAd(v)?v:AD_CAM;}catch(e){return AD_CAM;}}
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const okUrl=u=>/^https?:\/\/[^\s]+$/i.test(u||'');
 const okFile=f=>/^[\w.\- ()]+\.html?$/i.test(f||'');
 const esHtml=v=>/\.html?$/i.test(v||'');
@@ -350,8 +376,15 @@ function card(a){
     '<p class="ds">'+esc(a.d)+'</p>'+
     '<div class="ft">'+ft+'</div></article>';
 }
+function pintaCam(){
+  const b=$('camBox'),a={n:'Cámaras Veladero',c:'#fb7185',i:'camara'};
+  const id=adGet(),sp=spGet();let act;
+  act='<a class="open" href="smartpss:open" id="spGo">Abrir SmartPSS</a>'+(sp?'<button class="btn" type="button" data-ad="sp">Copiar ruta</button>':'')+'<a class="btn" href="anydesk:'+esc(id)+'" id="camGo">Abrir AnyDesk</a><button class="btn" type="button" data-ad="cp">Copiar ID</button><button class="btn" type="button" data-ad="ed" aria-label="Cambiar el ID de AnyDesk">&#9998;</button>';
+  b.innerHTML='<div class="camx" style="--c:'+a.c+'"><div class="cabe"><div class="ic"><img src="smartpss.png" alt="" width="52" height="52" style="border-radius:10px"></div><div><div class="nm">'+esc(a.n)+'</div><div class="sm">SmartPSS · AnyDesk '+esc(id)+'</div></div></div><div class="acc">'+act+'</div><p class="nota">El video en vivo se ve en SmartPSS o en la app DMSS del celular; desde acá se abre con un clic.</p></div>';
+}
 function render(){
   const q=$('q').value.trim().toLowerCase();
+  pintaCam();
   const list=apps.filter(a=>a.id!=='camveladero'&&(!q||(a.n+' '+a.d+' '+a.g).toLowerCase().includes(q)));
   const groups=[...new Set(list.map(a=>a.g))];
   let h=groups.map(g=>'<div class="grp">'+esc(g)+'</div><div class="grid">'+list.filter(a=>a.g===g).map(card).join('')+'</div>').join('');
@@ -415,7 +448,7 @@ function clima(){
     '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min&timezone=America%2FArgentina%2FSan_Juan&forecast_days=1';
   fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()}).then(r=>{const d={t:Date.now(),r};try{localStorage.setItem(CKEY,JSON.stringify(d))}catch(e){}pintaClima(d,false)})
   .catch(()=>{let d=null;try{d=JSON.parse(localStorage.getItem(CKEY))}catch(e){}
-    if(d&&d.r)pintaClima(d,true);else{const b=$('clima');if(b)b.innerHTML='';}});
+    if(d&&d.r)pintaClima(d,true);else{const b=$('clima');if(b)b.innerHTML='<p class="clnota">No se pudo cargar el clima en este momento.'+(VISTA?' En la vista previa de Claude no carga; en tu página publicada sí.':'')+'</p>';}});
 }
 
 /* ---- Barra para abrir enlaces ---- */
@@ -442,8 +475,18 @@ $('goS').onclick=()=>{
   try{$('fN').value=okUrl(v)?new URL(v).hostname.replace(/^www\./,''):v.split('\\').filter(Boolean).pop().replace(/\.html?$/i,'');}catch(x){}
   $('fN').select();
 };
-apps=load().filter(a=>a.id!=='camveladero'); save(); render(); tick(); setInterval(tick,20000); clima(); setInterval(clima,1800000);
+apps=load(); save(); render(); tick(); setInterval(tick,20000); clima(); setInterval(clima,1800000);
 $('q').addEventListener('input',render);
+$('camBox').addEventListener('click',e=>{
+  if(e.target.closest('#spGo')){toast('Abriendo SmartPSS… si no pasa nada, falta activar el atajo en Windows: usá Copiar ruta');return;}
+  if(e.target.closest('#camGo')){toast('Abriendo AnyDesk… si no abre, tocá Copiar ID y pegalo en AnyDesk');return;}
+  const b=e.target.closest('button[data-ad]');if(!b)return;
+  if(b.dataset.ad==='sp'){const p=spGet();(navigator.clipboard?navigator.clipboard.writeText('"'+p+'"'):Promise.reject()).then(()=>toast('Ruta copiada: apretá Win+R, pegala y Enter')).catch(()=>toast('No se pudo copiar: la ruta es '+p));return;}
+  if(b.dataset.ad==='cp'){const id=adGet();(navigator.clipboard?navigator.clipboard.writeText(id):Promise.reject()).then(()=>toast('ID copiado: pegalo en AnyDesk')).catch(()=>toast('No se pudo copiar: el ID es '+id));return;}
+  $('adI').value=adGet();$('spI').value=spGet();$('adM').textContent='';$('dlg4').showModal();$('adI').focus();
+});
+$('adC').onclick=()=>$('dlg4').close();
+$('frm4').addEventListener('submit',e=>{e.preventDefault();const v=$('adI').value.trim().replace(/\s+/g,'');if(!okAd(v)){$('adM').textContent='Escribí el ID de AnyDesk (números) o el alias, tipo nombre@ad';return;}const sv=$('spI').value.trim().replace(/^"(.*)"$/,'$1');if(sv&&!okPath(sv)){$('adM').textContent='La ruta de SmartPSS tiene que empezar con la letra del disco, por ejemplo C: y seguir con las carpetas';return;}try{localStorage.setItem(ADK,v);if(sv)localStorage.setItem(SPK,sv);else localStorage.removeItem(SPK);}catch(x){toast('No se pudo guardar en este navegador');}$('dlg4').close();pintaCam();toast('Guardado');});
 let borrando=false;
 function modoBorrar(on,quiet){borrando=on;$('wrap').classList.toggle('borrando',on);$('bDel').classList.toggle('on',on);$('bDel').setAttribute('aria-pressed',on);$('bDel').textContent=on?'Listo':'Eliminar';if(on&&!quiet)toast('Tocá la cruz del panel que quieras eliminar');}
 $('bNew').onclick=()=>openForm(null);
@@ -579,7 +622,7 @@ pintaAgenda();
   if(!sample)return;
   const B=$('aiB'),P=$('aiP'),L=$('aiL'),T=$('aiT'),F=$('aiF');
   let hist=[],busy=false;
-  const INSTR='Sos el asistente del tablero "Mis aplicaciones · Freddy" de Freddy El Taller S.R.L. (mantenimiento de flota liviana Toyota en proyectos mineros Veladero y Vicuña, San Juan, Argentina). Respondé en castellano rioplatense, breve y práctico. Podés responder dudas técnicas y de trabajo y ejecutar acciones con tus herramientas: agenda (agregar, listar, eliminar eventos), aplicaciones del tablero (buscar, agregar) y clima. Antes de eliminar algo pedí confirmación al usuario y usá el id exacto de la agenda. No inventes datos de la empresa: si no lo sabés, decilo. Si el usuario pide una fecha relativa (mañana, el viernes), calculala con la fecha de hoy que te paso.';
+  const INSTR='Sos el asistente del tablero "Mis aplicaciones · Freddy" de Freddy El Taller S.R.L. (mantenimiento de flota liviana Toyota en proyectos mineros Veladero y Vicuña, San Juan, Argentina). Respondé en castellano rioplatense, breve y práctico. Podés responder dudas técnicas y de trabajo y ejecutar acciones con tus herramientas: agenda (agregar, listar, eliminar eventos), aplicaciones del tablero (buscar, agregar) y clima. Antes de eliminar algo pedí confirmación al usuario y usá el id exacto de la agenda. No inventes datos de la empresa: si no lo sabés, decilo. No podés abrir programas ni mostrar las cámaras: se abren con los botones del panel "Cámaras Veladero". Si el usuario pide una fecha relativa (mañana, el viernes), calculala con la fecha de hoy que te paso.';
   const fmt=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/https:\/\/[^\s<)]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>');
   function bub(c,t){const d=document.createElement('div');d.className='aiM '+c;d.innerHTML=fmt(t);L.appendChild(d);L.scrollTop=L.scrollHeight;return d;}
   function contexto(){
