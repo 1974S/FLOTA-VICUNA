@@ -1842,7 +1842,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v140';
+const APP_VERSION = 'v141';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -5394,27 +5394,163 @@ window._fvQrNuevos = 0;
     }
   }, 2000);
 })();
+function fvEscFiltrados(){
+  const arr = window._fvQrArr || [];
+  const d = (document.getElementById('qrEscDesde')||{}).value, h = (document.getElementById('qrEscHasta')||{}).value;
+  const q = (((document.getElementById('qrEscQ')||{}).value)||'').trim().toLowerCase();
+  const t0 = d ? new Date(d+'T00:00:00').getTime() : 0, t1 = h ? new Date(h+'T23:59:59.999').getTime() : Infinity;
+  return arr.filter(r=>{
+    const ts = r.ts||0; if(ts<t0 || ts>t1) return false;
+    if(q && ((r.patente||'')+' '+(r.interno||'')+' '+(r.vehiculo||'')).toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+}
+function fvEscRender(){
+  const body = document.getElementById('qrEscBody'); if(!body) return;
+  const arr = fvEscFiltrados();
+  if(!(window._fvQrArr||[]).length){ body.textContent = 'Todavía no se escaneó ningún QR.'; return; }
+  if(!arr.length){ body.textContent = 'No hay escaneos con ese filtro.'; return; }
+  const cnt = {}; arr.forEach(r=>{ cnt[r.patente]=(cnt[r.patente]||0)+1; });
+  const top = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,5);
+  const fmt = ts => { const d=new Date(ts); return d.toLocaleDateString('es-AR')+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); };
+  body.innerHTML = `<div style="margin-bottom:10px;"><b style="color:var(--text);">${arr.length}</b> escaneos · más consultadas: ${top.map(p=>fvEsc(p)+' ('+cnt[p]+')').join(', ')}</div>`
+    + arr.map(r=>`<div onclick="document.getElementById('qrEscModal').remove();window._fvEscTs=${r.ts||0};otHistorial('${fvEsc(r.patente)}')" style="background:var(--bg);border:1px solid var(--border);border-left:4px solid #35D6FF;border-radius:10px;padding:8px 12px;margin-bottom:6px;cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:14.5px;font-weight:800;color:var(--text);">${fvEsc(r.patente)}${r.interno?` <span style="font-size:11.5px;color:var(--red);">${fvEsc(r.interno)}</span>`:''}</span><span style="font-size:11.5px;">${r.ts?fmt(r.ts):''}</span></div>
+        <div style="font-size:11.5px;color:var(--text3);">${fvEsc(r.vehiculo||'')}${r.disp?' · '+fvEsc(r.disp):''}</div></div>`).join('');
+}
+function fvEscDatos(){
+  const arr = fvEscFiltrados().slice().sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const dd = (document.getElementById('qrEscDesde')||{}).value, hh = (document.getElementById('qrEscHasta')||{}).value, qq = ((document.getElementById('qrEscQ')||{}).value||'').trim();
+  const f2 = ts => { const d=new Date(ts||0); return {f:d.toLocaleDateString('es-AR'), h:d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}; };
+  const fecha = v => v ? v.split('-').reverse().join('/') : '';
+  let periodo = '—';
+  if(arr.length) periodo = (dd||hh) ? ('Desde '+(fecha(dd)||'el inicio')+' hasta '+(fecha(hh)||'hoy')) : ('Del '+f2(arr[0].ts).f+' al '+f2(arr[arr.length-1].ts).f);
+  const cnt = {}, unid = {}; arr.forEach(r=>{ cnt[r.patente]=(cnt[r.patente]||0)+1; unid[r.patente]=r; });
+  const orden = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+  const now = new Date();
+  return { arr, periodo, filtro:qq, cnt, unid, orden, f2,
+    hoy: now.toLocaleDateString('es-AR')+' '+now.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}),
+    hoyISO: now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0') };
+}
+function escaneosQrPdf(){
+  if(!window.jspdf){ alert('La librería de PDF todavía se está cargando. Probá de nuevo en unos segundos.'); return; }
+  const D = fvEscDatos(); if(!D.arr.length){ alert('No hay escaneos para el filtro elegido.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const W = 210, M = 14;
+  doc.setDrawColor(60,60,60); doc.setLineWidth(0.3); doc.rect(M, 12, 78, 33);
+  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(20,20,20); doc.text('FREDDY EL TALLER S.R.L.', M+3, 18);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('Área Operaciones y Capacitación', M+3, 22.5);
+  try{ doc.addImage(FREDDY_LOGO, 'PNG', M+3, 24.5, 30, 12.4); }catch(e){}
+  doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.text('Flota Vicuña — Escaneos de QR', M+3, 41.5);
+  doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text('INFORME DE ESCANEOS DE QR', W/2, 55, {align:'center'});
+  doc.setFontSize(10.5); doc.text('Registro de consultas de unidades por código QR', W/2, 61, {align:'center'});
+  doc.setFont('helvetica','italic'); doc.setFontSize(9.5); doc.setTextColor(70,70,70); doc.text('Proyecto Vicuña · ' + D.periodo, W/2, 66, {align:'center'});
+  let y = 74;
+  const st = {font:'helvetica', fontSize:8.5, cellPadding:1.7, textColor:[20,20,20], lineColor:[190,190,190], lineWidth:0.2, overflow:'linebreak'};
+  const hs = {fillColor:[230,230,230], textColor:[20,20,20], fontStyle:'bold'};
+  const tit = t => { if(y > 255){ doc.addPage(); y = 20; } doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(20,20,20); doc.text(t, M, y); y += 3; };
+  tit('1. RESUMEN');
+  const rs = [['Alcance','Escaneo de los códigos QR de las unidades de la flota'], ['Período', D.periodo]];
+  if(D.filtro) rs.push(['Filtro de unidad', D.filtro]);
+  rs.push(['Total de escaneos', String(D.arr.length)], ['Unidades distintas consultadas', String(D.orden.length)], ['Elaborado por','Eduardo Schvartz — Responsable Área Operaciones y Capacitación'], ['Fecha del Informe', D.hoy]);
+  doc.autoTable({ startY:y, body:rs, margin:{left:M,right:M}, theme:'grid', styles:st, columnStyles:{0:{fontStyle:'bold',fillColor:[230,230,230],cellWidth:60}} });
+  y = doc.lastAutoTable.finalY + 8;
+  tit('2. UNIDADES MÁS CONSULTADAS');
+  doc.autoTable({ startY:y, head:[['Patente','Interno','Vehículo','Escaneos']], body:D.orden.slice(0,10).map(p=>[p, D.unid[p].interno||'—', D.unid[p].vehiculo||'—', D.cnt[p]]),
+    margin:{left:M,right:M}, theme:'grid', styles:st, headStyles:hs, columnStyles:{0:{fontStyle:'bold',cellWidth:24},1:{cellWidth:20},3:{halign:'right',cellWidth:22}} });
+  y = doc.lastAutoTable.finalY + 10;
+  tit('3. DETALLE DE ESCANEOS (' + D.arr.length + ')');
+  doc.autoTable({ startY:y, head:[['N°','Fecha','Hora','Patente','Interno','Vehículo','Dispositivo']],
+    body:D.arr.map((r,i)=>{ const t=D.f2(r.ts); return [i+1, t.f, t.h, r.patente, r.interno||'—', r.vehiculo||'—', r.disp||'—']; }),
+    margin:{left:M,right:M}, theme:'grid', styles:Object.assign({}, st, {fontSize:8}), headStyles:hs,
+    columnStyles:{0:{cellWidth:10,halign:'right'},1:{cellWidth:20},2:{cellWidth:18},3:{fontStyle:'bold',cellWidth:20},4:{cellWidth:16},6:{cellWidth:24}} });
+  doc.save('Informe_Escaneos_QR_' + D.hoyISO + '.pdf');
+}
+async function escaneosQrWord(){
+  if(!window.docx){ alert('La librería de Word todavía se está cargando. Probá de nuevo en unos segundos.'); return; }
+  const D = fvEscDatos(); if(!D.arr.length){ alert('No hay escaneos para el filtro elegido.'); return; }
+  try{
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ImageRun, ShadingType } = window.docx;
+    const F = 'Aptos';
+    const tr = (text, o={}) => new TextRun({ text:String(text), bold:o.b, italics:o.i, size:o.size||20, font:F, color:o.color });
+    const P = (text, o={}) => new Paragraph({ children:[tr(text,o)], alignment:o.align, spacing:{after:o.after!==undefined?o.after:80, before:o.before||0} });
+    const line = { style:BorderStyle.SINGLE, size:4, color:'808080' };
+    const borders = { top:line, bottom:line, left:line, right:line };
+    const cell = (kids, w, o={}) => new TableCell({ width:{size:w,type:WidthType.DXA}, borders, margins:{top:50,bottom:50,left:90,right:90},
+      shading:o.fill?{fill:o.fill,type:ShadingType.CLEAR,color:'auto'}:undefined, children:Array.isArray(kids)?kids:[kids] });
+    const cp = (t,o={}) => new Paragraph({ children:[tr(t,{size:o.size||18,b:o.b,i:o.i,color:o.color})], alignment:o.align, spacing:{after:o.after||0} });
+    const kids = [];
+    const logoPar = (()=>{ try{ const b=FREDDY_LOGO.split(',')[1]; const by=Uint8Array.from(atob(b),c=>c.charCodeAt(0)); return new Paragraph({ children:[new ImageRun({ data:by, type:'png', transformation:{width:110,height:45} })], spacing:{after:40} }); }catch(e){ return P(''); } })();
+    kids.push(new Table({ width:{size:4400,type:WidthType.DXA}, columnWidths:[4400], rows:[ new TableRow({ children:[ cell([ P('FREDDY EL TALLER S.R.L.',{b:true,size:20,after:20}), P('Área Operaciones y Capacitación',{size:17,after:40}), logoPar, P('Flota Vicuña — Escaneos de QR',{i:true,size:16,after:0}) ], 4400) ] }) ] }));
+    kids.push(P('',{after:120}));
+    kids.push(P('INFORME DE ESCANEOS DE QR',{b:true,size:28,align:AlignmentType.CENTER,after:40}));
+    kids.push(P('Registro de consultas de unidades por código QR',{b:true,size:22,align:AlignmentType.CENTER,after:20}));
+    kids.push(P('Proyecto Vicuña · '+D.periodo,{i:true,size:19,align:AlignmentType.CENTER,after:200}));
+    const W1=3000, W2=6360;
+    const dato = (a,b) => new TableRow({ children:[ cell(cp(a,{b:true,size:19}), W1, {fill:'E6E6E6'}), cell(cp(b,{size:19}), W2) ] });
+    const filasDato = [ dato('Alcance','Escaneo de los códigos QR de las unidades de la flota'), dato('Período', D.periodo) ];
+    if(D.filtro) filasDato.push(dato('Filtro de unidad', D.filtro));
+    filasDato.push(dato('Total de escaneos', String(D.arr.length)), dato('Unidades distintas consultadas', String(D.orden.length)),
+      dato('Elaborado por','Eduardo Schvartz — Responsable Área Operaciones y Capacitación'), dato('Fecha del Informe', D.hoy));
+    kids.push(new Table({ width:{size:W1+W2,type:WidthType.DXA}, columnWidths:[W1,W2], rows:filasDato }));
+    const hdr = (arr,ws) => new TableRow({ tableHeader:true, children:arr.map((t,i)=>cell(cp(t,{b:true,size:17}), ws[i], {fill:'E6E6E6'})) });
+    const R = AlignmentType.RIGHT;
+    kids.push(P('1. UNIDADES MÁS CONSULTADAS',{b:true,size:24,before:240,after:100}));
+    const wt=[1500,1200,5360,1300];
+    kids.push(new Table({ width:{size:9360,type:WidthType.DXA}, columnWidths:wt, rows:[ hdr(['Patente','Interno','Vehículo','Escaneos'],wt),
+      ...D.orden.slice(0,10).map(p => new TableRow({ children:[ cell(cp(p,{b:true}),wt[0]), cell(cp(D.unid[p].interno||'—',{color:'CC0000'}),wt[1]), cell(cp(D.unid[p].vehiculo||'—'),wt[2]), cell(cp(D.cnt[p],{align:R,b:true}),wt[3]) ] })) ] }));
+    kids.push(P('2. DETALLE DE ESCANEOS ('+D.arr.length+')',{b:true,size:24,before:240,after:100}));
+    const wd=[560,1100,950,1150,900,3300,1400];
+    kids.push(new Table({ width:{size:9360,type:WidthType.DXA}, columnWidths:wd, rows:[ hdr(['N°','Fecha','Hora','Patente','Interno','Vehículo','Dispositivo'],wd),
+      ...D.arr.map((r,i) => { const t=D.f2(r.ts); return new TableRow({ children:[
+        cell(cp(i+1,{size:17,align:R}), wd[0]), cell(cp(t.f,{size:17}), wd[1]), cell(cp(t.h,{size:17}), wd[2]), cell(cp(r.patente,{b:true,size:17}), wd[3]),
+        cell(cp(r.interno||'—',{color:'CC0000',size:17}), wd[4]), cell(cp(r.vehiculo||'—',{size:17}), wd[5]), cell(cp(r.disp||'—',{size:16}), wd[6]) ] }); }) ] }));
+    kids.push(P('Se registra cada vez que alguien abre la app desde el QR de una unidad. Una misma persona que vuelve a abrir el mismo QR dentro del minuto se cuenta una sola vez.',{size:16,color:'666666',before:160}));
+    const doc = new Document({ styles:{ default:{ document:{ run:{ font:F, size:20 } } } }, sections:[{ properties:{ page:{ size:{width:12240,height:15840}, margin:{top:1000,right:1440,bottom:1000,left:1440} } }, children:kids }] });
+    const blob = await Packer.toBlob(doc);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Informe_Escaneos_QR_' + D.hoyISO + '.docx';
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }catch(e){ alert('Error al generar Word: ' + e.message); }
+}
+function escaneosQrExcel(){
+  if(typeof XLSX === 'undefined'){ alert('No se pudo cargar la librería de Excel. Revisá la conexión y probá de nuevo.'); return; }
+  const D = fvEscDatos(); if(!D.arr.length){ alert('No hay escaneos para el filtro elegido.'); return; }
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([['N°','Fecha','Hora','Patente','Interno','Vehículo','Dispositivo']]
+    .concat(D.arr.map((r,i)=>{ const t=D.f2(r.ts); return [i+1, t.f, t.h, r.patente, r.interno||'', r.vehiculo||'', r.disp||'']; })));
+  ws['!cols'] = [{wch:6},{wch:12},{wch:10},{wch:11},{wch:10},{wch:38},{wch:14}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Escaneos');
+  const ws2 = XLSX.utils.aoa_to_sheet([['Patente','Interno','Vehículo','Escaneos']].concat(D.orden.map(p=>[p, D.unid[p].interno||'', D.unid[p].vehiculo||'', D.cnt[p]])));
+  ws2['!cols'] = [{wch:11},{wch:10},{wch:38},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Por unidad');
+  XLSX.writeFile(wb, 'Informe_Escaneos_QR_' + D.hoyISO + '.xlsx');
+}
 function openEscaneosQR(){
   const prev = document.getElementById('qrEscModal'); if(prev) prev.remove();
   const m = document.createElement('div'); m.id='qrEscModal';
   m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10040;display:flex;align-items:center;justify-content:center;padding:14px;';
   m.onclick = ev => { if(ev.target===m) m.remove(); };
+  const inp = 'background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 8px;font-size:12.5px;';
   m.innerHTML = `<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;width:100%;max-width:520px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;"><div style="font-size:16px;font-weight:800;color:var(--text);">Escaneos de QR</div><button onclick="document.getElementById('qrEscModal').remove()" style="background:none;border:none;color:var(--text2);font-size:22px;cursor:pointer;">✕</button></div>
-    <div id="qrEscBody" style="overflow-y:auto;padding:4px 16px 16px;font-size:13px;color:var(--text2);">Cargando…</div></div>`;
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 16px 8px;font-size:12px;color:var(--text2);">
+      <label>Desde <input id="qrEscDesde" type="date" style="${inp}" onchange="fvEscRender()"></label>
+      <label>Hasta <input id="qrEscHasta" type="date" style="${inp}" onchange="fvEscRender()"></label>
+      <input id="qrEscQ" placeholder="Patente o interno" style="${inp}flex:1;min-width:120px;" oninput="fvEscRender()">
+    </div>
+    <div id="qrEscBody" style="overflow-y:auto;padding:4px 16px 12px;font-size:13px;color:var(--text2);flex:1;min-height:0;">Cargando…</div>
+    <div style="display:flex;gap:8px;padding:0 16px 16px;">
+      <button onclick="escaneosQrWord()" style="flex:1;padding:12px 8px;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;background:var(--red);border:1px solid var(--red);color:#fff;">📘 Word</button>
+      <button onclick="escaneosQrPdf()" style="flex:1;padding:12px 8px;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;background:var(--card);border:1px solid var(--border);color:var(--text);">📕 PDF</button>
+      <button onclick="escaneosQrExcel()" style="flex:1;padding:12px 8px;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;background:var(--card);border:1px solid var(--border);color:var(--text);">📗 Excel</button>
+    </div></div>`;
   document.body.appendChild(m);
-  _dbReal.ref('qr_escaneos').orderByChild('ts').limitToLast(300).once('value').then(snap=>{
+  _dbReal.ref('qr_escaneos').orderByChild('ts').limitToLast(1000).once('value').then(snap=>{
     const arr = []; snap.forEach(c=>{ arr.push(c.val()||{}); });
     arr.sort((a,b)=>(b.ts||0)-(a.ts||0));
-    const body = document.getElementById('qrEscBody'); if(!body) return;
-    if(!arr.length){ body.textContent = 'Todavía no se escaneó ningún QR.'; return; }
-    const cnt = {}; arr.forEach(r=>{ cnt[r.patente]=(cnt[r.patente]||0)+1; });
-    const top = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,5);
-    const fmt = ts => { const d=new Date(ts); return d.toLocaleDateString('es-AR')+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); };
-    body.innerHTML = `<div style="margin-bottom:10px;"><b style="color:var(--text);">${arr.length}</b> escaneos · más consultadas: ${top.map(p=>fvEsc(p)+' ('+cnt[p]+')').join(', ')}</div>`
-      + arr.map(r=>`<div onclick="document.getElementById('qrEscModal').remove();window._fvEscTs=${r.ts||0};otHistorial('${fvEsc(r.patente)}')" style="background:var(--bg);border:1px solid var(--border);border-left:4px solid #35D6FF;border-radius:10px;padding:8px 12px;margin-bottom:6px;cursor:pointer;">
-          <div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:14.5px;font-weight:800;color:var(--text);">${fvEsc(r.patente)}${r.interno?` <span style="font-size:11.5px;color:var(--red);">${fvEsc(r.interno)}</span>`:''}</span><span style="font-size:11.5px;">${r.ts?fmt(r.ts):''}</span></div>
-          <div style="font-size:11.5px;color:var(--text3);">${fvEsc(r.vehiculo||'')}${r.disp?' · '+fvEsc(r.disp):''}</div></div>`).join('');
+    window._fvQrArr = arr;
+    fvEscRender();
     try{ localStorage.setItem('fv_qr_visto', String(Date.now())); }catch(e){}
     window._fvQrNuevos = 0; fvQrBadge(0);
   }).catch(()=>{ const b=document.getElementById('qrEscBody'); if(b) b.textContent='No se pudo leer el registro (revisá los permisos de Firebase).'; });
