@@ -1599,6 +1599,20 @@ function fvBootFin(){ var b=document.getElementById('fvBoot'); if(b) b.remove();
     document.head.appendChild(s);
   });
 })();
+// Si la librería de Word no llegó a cargar (conexión lenta o bloqueada), se vuelve a pedir al momento de generar el informe.
+window.fvAsegurarDocx = function(){
+  return new Promise(function(res, rej){
+    if(window.docx) return res();
+    var fuentes = ['https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js','https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js','https://unpkg.com/docx@8.5.0/build/index.umd.js'];
+    var cargar = function(u){ return new Promise(function(ok, no){ var s=document.createElement('script'); s.src=u; s.onload=ok; s.onerror=function(){ s.remove(); no(); }; document.head.appendChild(s); }); };
+    var i = 0;
+    (function probar(){
+      if(window.docx){ try{ fvPatchLibs(); }catch(e){} return res(); }
+      if(i >= fuentes.length) return rej(new Error('docx'));
+      cargar(fuentes[i++]).then(probar, probar);
+    })();
+  });
+};
 </script>
 <script>
 // ── DATA ──────────────────────────────────────────────────
@@ -1842,7 +1856,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v143';
+const APP_VERSION = 'v144';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -8002,6 +8016,7 @@ function generarInformePDF(){
 /* ---------- Word (docx) ---------- */
 function generarInformeWord(){
   const st=document.getElementById('infEjecStatus'); if(st) st.textContent='Generando Word…';
+  if (!window.docx) { fvAsegurarDocx().then(()=>generarInformeWord()).catch(()=>{ if(st) st.textContent='No se pudo cargar la librería de Word. Revisá la conexión y probá de nuevo.'; }); return; }
   try {
     const D = informeDatos();
     const dx = window.docx;
@@ -8391,6 +8406,7 @@ function generarInformeCompletoWord(){
     const R = informeCompletoBloques(mesKey);
     if (!R) { if (st) st.textContent = 'Abrí primero el Dashboard y elegí un mes con datos.'; return; }
     if (st) st.textContent = 'Generando Word…';
+    if (!window.docx) { fvAsegurarDocx().then(()=>generarInformeCompletoWord()).catch(()=>{ if(st) st.textContent='No se pudo cargar la librería de Word. Revisá la conexión y probá de nuevo.'; }); return; }
     const dx = window.docx;
     const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, ImageRun, ShadingType, TableLayoutType } = dx;
     const ANCHO = 10306; // ancho útil de la hoja A4 con los márgenes elegidos (en twips)
@@ -8907,6 +8923,7 @@ function generarInformeKPIWord(mesKey){
   const meses = D.mesesEvol.filter(m => !m.esFuturo && m.ind && m.key >= kpiInicio());
   const M = meses.find(m => m.key === mesKey);
   if (!M) { alert('No hay datos del mes elegido.'); return; }
+  if (!window.docx) { fvAsegurarDocx().then(()=>generarInformeKPIWord(mesKey)).catch(()=>alert('No se pudo cargar la librería de Word. Revisá la conexión a internet y probá de nuevo.')); return; }
   try {
     const dx = window.docx;
     const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, ImageRun, ShadingType, TableLayoutType, VerticalAlign, Footer, PageNumber } = dx;
