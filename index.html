@@ -1486,9 +1486,10 @@ function fvBootFin(){ var b=document.getElementById('fvBoot'); if(b) b.remove();
     <div id="kmAlert" class="alert"></div>
     <div class="fg">
       <label class="fl">Tipo de servicio *</label>
-      <select class="fs" id="fPM" onchange="updateSvcInfo()">
+      <select class="fs" id="fPM" onchange="updateSvcInfo();calcKm()">
         <option value="">Seleccionar tipo...</option>
         <option value="PM5">PM 5.000 km</option>
+        <option value="PM10">PM 10.000 km</option>
         <option value="INSP">Inspección mensual</option>
         <option value="CORR">Correctivo — Reparación imprevista</option>
         <option value="PRED">Predictivo — Análisis de fluidos</option>
@@ -1856,7 +1857,7 @@ const FLOTA_VICUNA = [
   {patente:"AI359PR", interno:"", vehiculo:"TOYOTA HILUX L/24 2.8 DC 4X4 TDI SR AT6", año:2026, area:""}
 ];
 // Encabezado: la cantidad de unidades sale de la lista real de la flota (no se escribe a mano)
-const APP_VERSION = 'v144';
+const APP_VERSION = 'v145';
 (function(){ const el = document.getElementById('brandSub'); if (el) el.textContent = 'Proyecto Vicuña · Flota ' + FLOTA_VICUNA.length + ' unidades · ' + APP_VERSION; })();
 
 
@@ -2535,13 +2536,16 @@ function renderPlan(c) {
     return;
   }
   const data = planData[planSub] || [];
-  const titulo = 'PM 5.000 km';
-  const nota = 'Uso severo: cambio cada 5.000 km. 1 hora de ralentí equivale a 70 km recorridos (alta montaña).';
+  const es10 = planSub === 'PM10';
+  const titulo = es10 ? 'PM 10.000 km' : 'PM 5.000 km';
+  const nota = es10 ? 'Incluye todo el PM 5.000 + diagnóstico computarizado cada 20.000 km e inspecciones ampliadas.' : 'Uso severo: cambio cada 5.000 km. 1 hora de ralentí equivale a 70 km recorridos (alta montaña).';
+  const selPM = `<div style="display:flex;gap:6px;margin-bottom:10px;">${[['PM5','PM 5.000 km'],['PM10','PM 10.000 km']].map(x=>`<button onclick="setPlanSub('${x[0]}')" style="flex:1;padding:9px;border-radius:10px;border:1.5px solid ${planSub===x[0]?'var(--red)':'var(--border)'};background:${planSub===x[0]?'var(--red)':'var(--card)'};color:${planSub===x[0]?'#fff':'var(--text)'};font-weight:700;font-size:13px;cursor:pointer;">${x[1]}</button>`).join('')}</div>`;
 
   const totalCosto = data.reduce((s, t) => s + (t.costo || 0), 0);
 
   let html = `
     ${fvMatrizPMHtml()}
+    ${selPM}
     <div style="font-size:13px;color:var(--text2);margin-bottom:10px;line-height:1.5;">
       <strong style="color:var(--text);">${titulo}</strong> — Plan oficial Freddy El Taller · Proyecto Vicuña<br>
       <span style="font-size:12px;color:var(--text3);">${nota}</span>
@@ -2918,23 +2922,26 @@ function calcKm() {
   const u  = parseInt(document.getElementById('fKmU').value) || 0;
   const al = document.getElementById('kmAlert');
   const ip = document.getElementById('interPM');
+  const _ts = (document.getElementById('fPM')||{}).value;
+  const LIM = (PMS[_ts] && PMS[_ts].km > 0) ? PMS[_ts].km : 5000;   // 5.000 o 10.000 km según el tipo elegido
+  const LIMtxt = LIM.toLocaleString('es-AR');
 
   if (a && u) {
     const diff = a - u;
     if (a < u) {
       al.className = 'alert alert-danger show';
       al.textContent = '⚠ Los km actuales no pueden ser menores al último servicio.';
-    } else if (diff >= 5000) {
+    } else if (diff >= LIM) {
       al.className = 'alert alert-danger show';
-      al.textContent = `🔴 Diferencia: ${diff.toLocaleString('es-AR')} km — umbral 5.000 km superado. Servicio vencido.`;
-    } else if (diff >= 4500) {
+      al.textContent = `🔴 Diferencia: ${diff.toLocaleString('es-AR')} km — umbral ${LIMtxt} km superado. Servicio vencido.`;
+    } else if (diff >= LIM * 0.9) {
       al.className = 'alert alert-warn show';
-      al.textContent = `⚠ Diferencia: ${diff.toLocaleString('es-AR')} km — próximo al límite de 5.000 km.`;
+      al.textContent = `⚠ Diferencia: ${diff.toLocaleString('es-AR')} km — próximo al límite de ${LIMtxt} km.`;
     } else {
       al.className = 'alert alert-ok show';
       al.textContent = `✓ Diferencia: ${diff.toLocaleString('es-AR')} km — dentro del rango correcto.`;
     }
-    if (diff >= 2400 && diff <= 2600) ip.classList.add('show');
+    if (LIM === 5000 && diff >= 2400 && diff <= 2600) ip.classList.add('show');
     else ip.classList.remove('show');
   } else {
     al.className = 'alert';
@@ -7192,7 +7199,7 @@ function renderDashboard(c) {
   // ---- Indicadores de flota: mes en curso vs. mes anterior ----
   // Horas de detención estimadas por tipo de evento (no se registra hora exacta
   // de entrada/salida, así que se usa una duración fija acordada por tipo).
-  const HORAS_DETENCION = { PM5:4, INSP:1, CORR:2, PRED:1 };
+  const HORAS_DETENCION = { PM5:4, PM10:4, INSP:1, CORR:2, PRED:1 };
   const totalFlotaDisp = FLOTA_VICUNA.length;
 
   const mesActualKey = TODAY.getFullYear() + '-' + String(TODAY.getMonth()+1).padStart(2,'0');
@@ -7755,6 +7762,7 @@ function renderDashboard(c) {
   html += `<div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;">
     <div style="font-size:12px;font-weight:700;color:var(--text3);letter-spacing:.04em;margin-bottom:12px;">TIPOS DE PM</div>
     ${pmBar('PM 5.000 km',tipo.PM5,'#34C759')}
+    ${pmBar('PM 10.000 km',tipo.PM10,'#FF9F0A')}
     ${pmBar('Correctivo',tipo.CORR,'#5856D6')}
     ${pmBar('Predictivo',tipo.PRED,'#00BCD4')}
   </div>`;
@@ -8671,7 +8679,7 @@ function kpiValoresMes(D, m){
   }));
   (Array.isArray(events) ? events : []).forEach(e=>{
     if (!e || !e.fecha || !e.fecha.startsWith(key) || e.fecha > limite) return;
-    if (e.pm !== 'PM5' && e.pm !== 'INSP' && e.pm !== 'PRED') return;
+    if (e.pm !== 'PM5' && e.pm !== 'PM10' && e.pm !== 'INSP' && e.pm !== 'PRED') return;
     const pat = String(e.dom||'').trim().toUpperCase(); if (!pat) return;
     prog.add(pat); if (e.cumplido || e.origenOT) ejec.add(pat);
   });
@@ -9262,7 +9270,7 @@ function armar(){
   var L=[];
   L.push('Sos el asistente de la app "Flota Vicuña" de Freddy El Taller S.R.L. (mantenimiento de la flota liviana Toyota del Proyecto Vicuña, San Juan, Argentina). Respondé en castellano rioplatense, breve y práctico, usando SOLO los datos de abajo, que son una foto de la app tomada el '+f+'. Si algo no está en los datos, decilo. Si te pido cargar o cambiar algo, explicame cómo hacerlo en la app (no podés modificar datos desde acá).');
   L.push('');
-  L.push('Tipos de turno: PM5 = PM 5.000 km, CORR = correctivo, PRED = predictivo, INSP = inspección mensual. Estados: Pendiente, Próximo límite, Vencido, Cumplido.');
+  L.push('Tipos de turno: PM5 = PM 5.000 km, PM10 = PM 10.000 km, CORR = correctivo, PRED = predictivo, INSP = inspección mensual. Estados: Pendiente, Próximo límite, Vencido, Cumplido.');
   L.push('');
   var ev=(typeof events!=='undefined'&&events)?events.slice().sort(function(a,b){return a.fecha<b.fecha?-1:a.fecha>b.fecha?1:0;}):[];
   var c={}; ev.forEach(function(e){ var s=estado(e); c[s]=(c[s]||0)+1; });
